@@ -43,7 +43,7 @@ Get the assets from the [latest GitHub Release](https://github.com/mysteriousmy/
 | Windows x64 or ARM64 | `win-x64-setup.exe` or `win-arm64-setup.exe` | Install for your user and open AudioRelaySharp from Start. |
 | Windows portable | `win-x64.zip` or `win-arm64.zip` | Extract the entire archive. Keep `Web` and `datachannel.dll` beside `AudioRelaySharp.exe`. |
 | Debian and Ubuntu | `linux-x64.deb` or `linux-arm64.deb` | Install with APT. Start from the applications menu or run `audiorelaysharp`. |
-| Arch Linux and derivatives | `audiorelaysharp-bin-…-x86_64.pkg.tar.zst` or `…-aarch64.pkg.tar.zst` | Use pacman. For v0.2.5, download [the Arch workflow artifact](docs/aur.md#install-on-arch-linux). |
+| Arch Linux and derivatives | `audiorelaysharp-bin-…-x86_64.pkg.tar.zst` or `…-aarch64.pkg.tar.zst` | Download the package from Releases and [install with pacman](docs/aur.md#install-on-arch-linux). |
 | Other Linux distributions | `linux-x64.AppImage` or `linux-arm64.AppImage` | Make the file executable and run it. The matching `.tar.gz` is also available. |
 | macOS 15 or newer | `osx-universal.dmg` or `osx-universal.zip` | Open the disk image and drag the app to Applications, or extract the entire app bundle. One build covers Apple Silicon and Intel. |
 | Android 8 or newer | `android.apk` | Install on an arm64-v8a or x86_64 device. Grant microphone permission only when sending your mic. |

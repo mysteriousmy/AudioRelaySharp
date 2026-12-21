@@ -6,7 +6,7 @@
 
 The package is `audiorelaysharp-bin`. It uses the GitHub release built for your CPU. It includes the desktop app, web player, menu entry, icons and licenses. No .NET SDK is needed.
 
-**Before the first AUR upload**, use the package files. For v0.2.5 open the [AUR workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/workflows/aur.yml), choose a successful build for that tag, sign in to GitHub and extract `arch-packages`. It includes its own `SHA256SUMS`. GitHub Actions artifacts expire. Later releases include both Arch files and their digests directly on the [Releases page](https://github.com/mysteriousmy/AudioRelaySharp/releases).
+Starting with **v0.2.6**, [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) includes both Arch packages and `SHA256SUMS`. You can install the files with pacman even before the first AUR upload.
 
 Download the package for `uname -m` and the matching checksum list to a clean directory. Run the following commands there. The package is unsigned. Inspect the source and verify the checksum before installation.
 
@@ -36,7 +36,7 @@ Download the `aur-recipe` artifact from a successful workflow and extract it. Re
 To regenerate both packages from a published release in a Linux checkout, use Bash, Docker, Git, jq and an authenticated GitHub CLI. The build uses a pinned x86_64 Arch image. It repackages the two native executables offline and checks both ELF architectures. It does not emulate the ARM CPU.
 
 ```sh
-tag=v0.2.5
+tag=v0.2.6
 dist=$(mktemp -d)
 bash scripts/aur/download.sh "$tag" "$dist"
 bash scripts/aur/prepare.sh "$tag" "$dist" artifacts/aur 1
@@ -66,7 +66,7 @@ Each successful tagged **Release** run calls **AUR** with the published tag. Pre
 
 包名为 `audiorelaysharp-bin`，内含原生桌面程序、网页播放器、图标、菜单项和许可证，不用装 .NET SDK。
 
-**首次上架前**，v0.2.5 可以登录 GitHub，在 [AUR 工作流](https://github.com/mysteriousmy/AudioRelaySharp/actions/workflows/aur.yml)里打开对应版本的成功记录，下载并解压 `arch-packages`。里面附带本次构建的 `SHA256SUMS`。工作流产物有保留期限，后续版本可直接从 [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases) 获取包和校验清单。
+从 **v0.2.6** 起，可直接在 [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) 下载两种架构的 Arch 安装包和校验清单 `SHA256SUMS`。AUR 首次上架前即可使用 pacman 安装。
 
 把同一版本的校验文件和安装包放在干净目录下。Arch 包未做 PGP 签名，确认来源并检查对应文件显示 `OK` 后再安装。
 

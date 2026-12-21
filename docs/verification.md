@@ -1,4 +1,19 @@
-# AudioRelaySharp 0.2.5 verification · 验证记录
+# AudioRelaySharp verification · 验证记录
+
+## 0.2.6 Android startup · Android 启动修复
+
+Before merging [#1](https://github.com/mysteriousmy/AudioRelaySharp/pull/1), we reproduced the v0.2.5 crash on the Android 17 API 37.0 image. Android reported a successful launch, then the process exited in `PhoneWindow.getInsetsController()`. We checked the foreground activity, process and crash log for each run. The [merged revision](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50837956275) also passed 76 .NET tests and 16 browser tests.
+
+| Android 17 x86_64 image | Official v0.2.5 | Cold starts with the fix |
+| --- | --- | --- |
+| 37.0, 4 KiB pages | Crashed | 5/5 |
+| 37.1, 16 KiB pages | Started | 5/5 |
+
+The test APK was built from the patch with NativeAOT and a development certificate. Both emulators kept the correct status and navigation bar icon contrast after a theme change, restart and resume. Both also reached the main screen after declining the initial permissions. These checks cover emulators only.
+
+旧版在 Android 17 的 37.0 镜像上报告启动成功后闪退。在两台 x86_64 模拟器上，修补版各通过 5 次冷启动，切换主题、重启、从后台恢复以及首次拒绝通知和局域网权限后都能正常显示。上述结果来自合并前的开发签名包，未覆盖 ARM64 真机。
+
+## 0.2.5 release rehearsal · 发布演练
 
 The [GitHub Actions rehearsal](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50798344804) on 2026-12-21 used [commit dd38188](https://github.com/mysteriousmy/AudioRelaySharp/commit/dd381884b6ace9776b04976439a75d7e16a88248). All 76 .NET tests and 16 browser tests passed with no skips. The rehearsal produced 15 packages. Tag builds repeat these checks and add Android release signing and publication. See the [release guide](releasing.md) for the certificate digest and steps to repeat the checks.
 
