@@ -19,7 +19,8 @@ static IAudioBackend CreateBackend()
 #elif LINUX_DESKTOP
     return LinuxAudio.Create();
 #else
-    return new WasapiBackend();
+    if (OperatingSystem.IsWindows()) return new WasapiBackend();
+    throw new PlatformNotSupportedException("WASAPI requires Windows.");
 #endif
 }
 

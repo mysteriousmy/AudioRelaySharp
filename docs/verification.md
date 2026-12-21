@@ -7,9 +7,9 @@ Checks below used private audio devices and a generated 1 kHz tone. They do not 
 | Target | Checks |
 | --- | --- |
 | Ubuntu 18.04 x64 | Verified glibc 2.27, APT installation, AppImage extract-and-run, portable launch, X11 window and local pairing. PulseAudio 11.1 virtual speaker → monitor → Opus/UDP or PCM/TCP → virtual microphone. Verified module removal. |
-| Ubuntu 18.04 ARM64 | Checked ELF imports and ran local UDP/Opus pairing under QEMU user emulation with Ubuntu arm64 glibc, ICU and OpenSSL. |
+| Ubuntu 18.04 ARM64 | Verified glibc 2.27 on a native ARM64 runner. Installed the deb and checked all three formats, X11 and PulseAudio monitor → Opus/UDP → virtual microphone. Also verified local pairing under QEMU user emulation. |
 | Modern Linux x64 | Tested native PipeWire per-peer routing, monitor capture and Opus/UDP in a private graph. |
-| Windows 7 SP1 x64 | Started the desktop, enumerated HDA endpoints and checked WASAPI loopback, identity reload, pairing, UDP/Opus and HTTPS. A protocol test client received PCM over WSS after interactive approval. The optional WebRTC DLL was unavailable in this guest. |
+| Windows 7 SP1 x64 | Started the desktop, enumerated HDA endpoints and checked WASAPI loopback, identity reload, pairing, UDP/Opus and HTTPS. The desktop received music from a second local peer. A protocol test client received PCM over WSS after interactive approval. The optional WebRTC DLL was unavailable in this guest. |
 
 本地测试使用隔离的虚拟声卡和 1 kHz 信号。Windows 7 SP1 在 QEMU 中验证，未测试实体声卡或第三方虚拟驱动。网页测试使用 HTTPS/WSS 协议客户端，没有测试旧版浏览器。Linux 的音频诊断和安装包验证步骤见[构建指南](build.md#linux-x64)。
 
