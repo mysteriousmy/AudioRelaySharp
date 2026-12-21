@@ -50,7 +50,8 @@ public sealed class MainActivity : AwAUIActivity
         if (!OperatingSystem.IsAndroidVersionAtLeast(30)) return;
         const int lightBars = (int)(Android.Views.WindowInsetsControllerAppearance.LightStatusBars |
                                     Android.Views.WindowInsetsControllerAppearance.LightNavigationBars);
-        Window?.InsetsController?.SetSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
+        // The first theme callback can precede decor creation. OnResume reapplies it.
+        Window?.PeekDecorView()?.WindowInsetsController?.SetSystemBarsAppearance(dark ? 0 : lightBars, lightBars);
     }
 
     protected override void Configure(AndroidAppBuilder builder)
