@@ -54,9 +54,9 @@ Get the assets from the [latest GitHub Release](https://github.com/mysteriousmy/
 
 The **x64** installer and ZIP target **Windows 7 SP1** and newer. Windows 7 compatibility is experimental. The **ARM64** build requires **Windows 10 on Arm** or newer. Choose x64 on a 64-bit Intel or AMD PC.
 
-On Windows 7, pairing keys live in the current Windows account. If you move to another account or computer, pair your devices again. The browser player falls back to secure WebSockets when WebRTC is unavailable. Use `--software` if the graphics driver cannot start the UI. The system requirements of optional virtual cable drivers are separate.
+On Windows 7, pairing keys live in the current Windows account. When moving to another account or computer, let the app create a fresh profile and pair your devices again. Copying `identity.cng` alone cannot transfer the private key. If the graphics driver cannot start the UI, try `AudioRelaySharp.exe --software`.
 
-Windows uses WASAPI loopback for desktop playback. No virtual driver is needed for listening. The optional VB-CABLE ZIP stays unopened until you choose to install it. The Setup program installs the app only. The EXE and installer are unsigned. Verify the release checksums before running them. The optional WebRTC library may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The web player can also use secure WebSockets.
+Windows uses WASAPI loopback for desktop playback. No virtual driver is needed for listening. The optional VB-CABLE ZIP stays unopened until you choose to install it. The Setup program installs the app only. Check the driver’s system requirements separately. The EXE and installer are unsigned. Verify the release checksums before running them. The optional WebRTC library may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The web player can also use secure WebSockets.
 
 ### Linux
 

@@ -17,7 +17,7 @@ pacman -Qkk audiorelaysharp-bin
 audiorelaysharp --check-local
 ```
 
-Launch **AudioRelaySharp** from the application menu or run `audiorelaysharp` as your regular user. Use a PipeWire desktop session with a session manager such as WirePlumber. For optional browser WebRTC support, install `libdatachannel`. The encrypted WebSocket fallback is included.
+Launch **AudioRelaySharp** from the application menu or run `audiorelaysharp` as your regular user. Use PipeWire with a session manager such as WirePlumber, or keep your existing PulseAudio session. For optional browser WebRTC support, install `libdatachannel`. The encrypted WebSocket fallback is included.
 
 **After the package is listed**, review the recipe and use one of these commands. Neither requires an AUR account for installation.
 
@@ -77,7 +77,7 @@ pacman -Qkk audiorelaysharp-bin
 audiorelaysharp --check-local
 ```
 
-从应用菜单启动 **AudioRelaySharp**，也可以运行 `audiorelaysharp`。桌面会话需启用 PipeWire 和会话管理器，例如 WirePlumber。可选安装 `libdatachannel` 以使用浏览器 WebRTC。未安装时网页可用加密 WebSocket。
+从应用菜单启动 **AudioRelaySharp**，也可以运行 `audiorelaysharp`。使用 PipeWire 时需启用 WirePlumber 等会话管理器。已有 PulseAudio 的桌面可以直接使用。可选安装 `libdatachannel` 以使用浏览器 WebRTC。未安装时网页可用加密 WebSocket。
 
 **首次上架后**，普通用户无需注册 AUR 账号。检查打包脚本后，任选一个助手安装。
 

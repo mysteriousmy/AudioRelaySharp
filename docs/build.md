@@ -21,7 +21,7 @@ dotnet run --project src/Desktop
 
 ### Linux x64
 
-安装 Clang、链接器、zlib 开发包和 Python 3。Ubuntu / Debian 的常用构建包包括 `clang`、`build-essential`、`zlib1g-dev`。安装器另需 `dpkg` 和 `squashfs-tools`。安装包测试还需要 `desktop-file-utils`。测试真实音频路由时使用 PipeWire、WirePlumber、D-Bus 和 `pw-cli`。界面需要正常的桌面会话。
+安装 Clang、链接器、zlib 开发包和 Python 3。Ubuntu / Debian 的常用构建包包括 `clang`、`build-essential`、`zlib1g-dev`。安装器另需 `dpkg` 和 `squashfs-tools`。安装包测试还需要 `desktop-file-utils` 和 `binutils`。PipeWire 回路测试使用 PipeWire、WirePlumber、D-Bus 和 `pw-cli`，PulseAudio 回路测试使用 `pulseaudio` 和 `pactl`。界面需要正常的桌面会话。
 
 ```sh
 dotnet workload install wasm-tools
@@ -41,7 +41,7 @@ AWAUI_RENDERER=gles ./AudioRelaySharp
 ./AudioRelaySharp --software
 ```
 
-默认走 Vulkan，日志中的 `[AudioRelaySharp] renderer:` 记录启动时实际使用的渲染器。选中 Vulkan 时会带上设备名，初始化失败时会注明原因并尝试 OpenGL ES。设为 `AWAUI_RENDERER=gles` 可跳过 Vulkan，`--software` 或 `AWAUI_RENDERER=software` 可跳过 GPU。清除环境变量后重启即可恢复自动选择。渲染选项只影响界面，Wayland 与 X11 共用 PipeWire 音频后端。
+默认走 Vulkan，日志中的 `[AudioRelaySharp] renderer:` 记录启动时实际使用的渲染器。选中 Vulkan 时会带上设备名，初始化失败时会注明原因并尝试 OpenGL ES。设为 `AWAUI_RENDERER=gles` 可跳过 Vulkan，`--software` 或 `AWAUI_RENDERER=software` 可跳过 GPU。清除环境变量后重启即可恢复自动选择。渲染选项只影响界面，Wayland 与 X11 都可使用 PipeWire 或 PulseAudio。
 
 在 niri 会话中，原生 Wayland 窗口的最小化按钮可将应用收起到后台。再次运行同一配置目录的程序会唤回原进程的窗口。其他桌面使用窗口管理器的最小化功能。开启「关闭到托盘」后，也可以再次运行程序找回隐藏的窗口。应用只在能够监听配置目录中的 `instance.lock` 时启用后台收起。
 
@@ -95,7 +95,7 @@ Windows 启动时优先尝试 Vulkan，无法初始化时尝试 Direct3D 11。�
 
 ### 在 Linux 上交叉发布 Windows 和 Mac
 
-桌面项目在跨系统发布 `win-x64`、`win-arm64`、`osx-arm64` 和 `osx-x64` 时默认导入 [StuDev.AotAnywhere 1.2.1](https://www.nuget.org/packages/StuDev.AotAnywhere/1.2.1) 的 SDK 属性，NuGet 一并还原对应宿主的 Zig 工具。Windows、Linux 和 Mac 各自构建本机应用仍使用原生工具链。
+桌面项目在跨系统发布 `win-x64`、`win-arm64`、`osx-arm64` 和 `osx-x64` 时默认导入 [StuDev.AotAnywhere 1.2.1](https://www.nuget.org/packages/StuDev.AotAnywhere/1.2.1) 的 SDK 属性，NuGet 一并还原对应宿主的 Zig 工具。Windows 和 macOS 的本机发布仍使用各自的原生工具链。Linux 本机发布也通过 Zig 指定 glibc 2.27。
 
 NativeAOT 的编译目标由 RID 决定。.NET 编译器生成目标平台机器码，AotAnywhere 负责链接。Windows 交叉构建使用 Zig 和 MinGW-w64 的导入库。macOS 交叉构建使用 Apple 系统库的链接声明，程序运行时由 macOS 提供实际框架。Wine 只用于部分测试。微软[未正式支持 NativeAOT 跨操作系统编译](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/cross-compile)，交付前应在目标平台实际运行。
 

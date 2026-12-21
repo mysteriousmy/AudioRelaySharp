@@ -44,7 +44,7 @@
 
 - **x64 安装版和便携版** 最低目标为 **Windows 7 SP1**，Win7 属于实验兼容。普通 64 位 Intel 和 AMD 电脑选 x64。
 - **ARM64** 最低目标仍为 **Windows 10 on Arm**。
-- Win7 的配对私钥保存在当前 Windows 用户的密钥容器中。换电脑或系统账户后请重新配对。可选 WebRTC 库无法加载时，网页会使用安全 WebSocket。遇到显卡兼容问题可通过 `AudioRelaySharp.exe --software` 启动。第三方虚拟音频线有独立的驱动要求。
+- Win7 的配对私钥保存在当前 Windows 用户的密钥容器中。换电脑或系统账户后，让应用新建配置并重新配对。单独复制 `identity.cng` 无法迁移私钥。可选 WebRTC 库无法加载时，网页会使用安全 WebSocket。遇到显卡兼容问题可通过 `AudioRelaySharp.exe --software` 启动。第三方虚拟音频线有独立的驱动要求。
 
 ### Linux 安装示例
 

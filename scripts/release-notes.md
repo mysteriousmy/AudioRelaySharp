@@ -1,7 +1,7 @@
 ## AudioRelaySharp v0.3.0
 
 - **Linux x64 and ARM64** now target glibc 2.27 (Ubuntu 18.04). Existing PulseAudio desktops can share system sound, play incoming audio and create a virtual microphone for each connection. PipeWire remains the default on modern desktops.
-- **Windows x64** adds experimental Windows 7 SP1 support in both the installer and portable build. Use secure WebSockets if the optional WebRTC library is unavailable. Windows ARM64 still targets Windows 10 on Arm or newer.
+- **Windows x64** adds experimental Windows 7 SP1 support in both the installer and portable build. The browser player falls back to secure WebSockets if the optional WebRTC library is unavailable. Windows ARM64 still targets Windows 10 on Arm or newer.
 - **Audio** now uses the system libopus runtime on Linux. Earlier Windows versions capture the device mix directly and convert it to 48 kHz stereo.
 
 ## 更新内容
@@ -10,7 +10,7 @@
 - **Windows x64** 安装包和便携版新增 Windows 7 SP1 实验兼容。可选 WebRTC 库不可用时，网页自动使用安全 WebSocket。Windows ARM64 仍需 Windows 10 on Arm 或更新版本。
 - **音频** 在 Linux 下优先使用系统的 libopus 运行库。较早版本的 Windows 按设备混音格式采集，再转换为 48 kHz 双声道。
 
-[English guide](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.md) · [简体中文教程](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.zh-CN.md) · [Full changelog / 完整变更](https://github.com/mysteriousmy/AudioRelaySharp/compare/v0.2.6...v0.3.0)
+[English guide](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.md) · [简体中文教程](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.zh-CN.md) · [Compatibility checks / 兼容性验证](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/docs/verification.md) · [Full changelog / 完整变更](https://github.com/mysteriousmy/AudioRelaySharp/compare/v0.2.6...v0.3.0)
 
 | Platform / 平台 | Download / 下载 |
 | --- | --- |
