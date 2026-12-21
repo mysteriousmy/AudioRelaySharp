@@ -38,6 +38,8 @@ This independent project uses its own protocol. Use AudioRelaySharp on the other
 
 Get the assets from the [latest GitHub Release](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest). Match the filename suffix below. Use **x64** for 64-bit Intel/AMD, **arm64** for 64-bit Arm. Native packages include the application runtime. A .NET SDK is only needed for building from source.
 
+**Check the CPU on older computers.** Windows and Linux x64 builds require **x86-64-v2**, including SSE4.2 and POPCNT. Some 64-bit PCs such as Core 2 Duo models cannot start these builds. Windows ARM64 requires LSE. See the [.NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements) and [compatibility checks](docs/verification.md). On slower machines, enable **Reduce motion** in Settings to refresh the waveform less often.
+
 | Platform | Choose a file | How to start |
 | --- | --- | --- |
 | Windows x64 or ARM64 | `win-x64-setup.exe` or `win-arm64-setup.exe` | Install for your user and open AudioRelaySharp from Start. |

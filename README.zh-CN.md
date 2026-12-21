@@ -28,6 +28,8 @@
 
 从 [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) 按下表中的文件名后缀选择安装包。64 位 Intel 和 AMD 处理器选择 **x64**，64 位 Arm 处理器选择 **arm64**。使用发布包无需另装 .NET。两端请使用 AudioRelaySharp 或内置网页，本项目的协议与官方 AudioRelay 不互通。
 
+**旧电脑请先核对处理器。** Windows 和 Linux 的 x64 版需要 **x86-64-v2**，包括 SSE4.2 和 POPCNT。部分 64 位老处理器（如酷睿 2 双核）无法启动此版本。Windows ARM64 版需要 LSE。详见 [.NET 11 硬件要求](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements)和[兼容性验证](docs/verification.md)。性能有限的设备可以打开「设置 → 减少动态效果」，降低波形刷新频率。
+
 | 平台 | 使用方式 |
 | --- | --- |
 | Windows 安装版 | 按架构选择 `win-x64-setup.exe` 或 `win-arm64-setup.exe`，安装到当前用户目录后从开始菜单启动。安装器不会自动安装驱动。 |

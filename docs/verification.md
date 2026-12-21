@@ -2,16 +2,30 @@
 
 ## 0.3.0 Desktop compatibility · 桌面兼容
 
-The [pre-release workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50864129593) verified 17 packages. Its Linux jobs used native x64 and ARM64 runners with Ubuntu 18.04 user space in containers. The audio checks used private devices and a generated 1 kHz tone. They do not measure Wi-Fi or physical end-to-end latency. The Windows 7 checks used an isolated QEMU guest. Compatibility with these older platforms is maintained by this project, outside the .NET 11 [supported OS list](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
+The [pre-release workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50864129593) and [v0.3.0 release workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50866057746) each verified 17 packages. Both used native x64 and ARM64 runners with Ubuntu 18.04 user space in containers. The audio checks used private devices and a generated 1 kHz tone. They do not measure Wi-Fi or physical end-to-end latency. The Windows 7 checks used an isolated QEMU guest. Compatibility with these older platforms is maintained by this project, outside the .NET 11 [supported OS list](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
 
 | Target | Checks |
 | --- | --- |
 | Ubuntu 18.04 x64 | Verified glibc 2.27, APT installation, AppImage extract-and-run, portable launch, X11 window and local pairing. PulseAudio 11.1 virtual speaker → monitor → Opus/UDP or PCM/TCP → virtual microphone. Verified module removal. |
 | Ubuntu 18.04 ARM64 | Verified glibc 2.27 on a native ARM64 runner. Installed the deb and checked all three formats, X11 and PulseAudio monitor → Opus/UDP → virtual microphone. Also verified local pairing under QEMU user emulation. |
 | Modern Linux x64 | Tested native PipeWire per-peer routing, monitor capture and Opus/UDP in a private graph. |
-| Windows 7 SP1 x64 | Ran the x64 Setup and uninstaller. The installed EXE matched the portable build byte for byte. Started the desktop, enumerated HDA endpoints and checked WASAPI loopback, identity reload, pairing, UDP/Opus and HTTPS. The desktop received music from a second local peer. A protocol test client received PCM over WSS after interactive approval. The optional WebRTC DLL was unavailable in this guest. |
+| Windows 7 SP1 x64 | Ran the x64 Setup and uninstaller. The installed EXE matched the portable build byte for byte. Started the desktop, enumerated HDA endpoints and checked WASAPI loopback, identity reload, pairing, UDP/Opus and HTTPS. The desktop received music from a second local peer. A protocol test client received PCM over WSS after interactive approval. The optional WebRTC DLL was unavailable in this guest. The built-in web player connected in Supermium over WSS with Opus at 128 kbps and 48 kHz. |
 
-Ubuntu 18.04 的两种架构都在对应的原生 CPU 上使用容器验证，覆盖三种发行格式、X11 和 PulseAudio。Windows 7 SP1 x64 在 QEMU 中完成安装、播放、回采和卸载测试。安装后的主程序与便携包逐字节一致。测试使用隔离虚拟声卡，未测试实体声卡或第三方虚拟驱动。网页测试使用 HTTPS/WSS 协议客户端，没有测试旧版浏览器。Linux 的音频诊断和安装包验证步骤见[构建指南](build.md#linux-x64)。
+Ubuntu 18.04 的两种架构都在对应的原生 CPU 上使用容器验证，覆盖三种发行格式、X11 和 PulseAudio。Windows 7 SP1 x64 在 QEMU 中完成安装、播放、回采和卸载测试。安装后的主程序与便携包逐字节一致。测试使用隔离虚拟声卡，未测试实体声卡或第三方虚拟驱动。额外在虚拟机内用 Supermium 打开网页、核对证书指纹和配对码，确认 WSS / Opus 128 kbps 连接成功。Linux 的音频诊断和安装包验证步骤见[构建指南](build.md#linux-x64)。
+
+### Older CPUs · 旧处理器
+
+The v0.3.0 Linux binaries were also tested with `--check-local` using Ubuntu 18.04 libraries and QEMU user mode. These checks cover CPU features and local audio. Timing in emulation does not predict hardware performance.
+
+| Linux build | QEMU CPU | Local Opus / UDP |
+| --- | --- | --- |
+| x64 | Penryn-v1 | Cannot start. This CPU lacks SSE4.2 and POPCNT. |
+| x64 | Nehalem-v1, SandyBridge-v1 | Passed on both |
+| ARM64 | cortex-a53 | Passed |
+
+The [.NET 11 NativeAOT CPU baseline](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements) applies alongside the OS version. Windows and Linux x64 require x86-64-v2. Windows ARM64 also needs LSE.
+
+Linux 正式包在 QEMU 用户模式中模拟早期处理器，Nehalem、Sandy Bridge 和 Cortex-A53 通过本机音频回环，Penryn 在运行时检查阶段退出。Windows 和 Linux 的 x64 版还需处理器满足 x86-64-v2，含 SSE4.2 和 POPCNT 等。模拟测试不代表这些旧设备的实际帧率或延迟。
 
 ## 0.2.6 Android startup · Android 启动修复
 
