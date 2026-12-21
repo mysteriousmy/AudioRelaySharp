@@ -126,6 +126,9 @@ jobs:
       - name: Launch all Linux formats and validate desktop integration
         if: runner.os == 'Linux'
         run: bash scripts/test-linux-install.sh artifacts/release
+      - name: Test Ubuntu 18.04, X11 and private PulseAudio loopback
+        if: runner.os == 'Linux'
+        run: bash scripts/test-bionic.sh artifacts/release
       - name: Install, test native audio and WebRTC, then uninstall
         if: runner.os == 'Windows'
         shell: pwsh

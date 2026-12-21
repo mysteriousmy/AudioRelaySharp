@@ -34,7 +34,7 @@ public sealed class MacAudioTests
     [TestMethod]
     public void DirectCaptureDuplicatesMonoSaturatesAndRejectsNonFiniteSamples()
     {
-        var converter = new MacPcm(48000, 1);
+        var converter = new DevicePcm(48000, 1);
         var ring = new AudioRing();
         converter.Capture([-1.5f, -.5f, .5f, 1.2f, float.NaN, float.PositiveInfinity], ring);
         var data = new short[12];
@@ -48,10 +48,49 @@ public sealed class MacAudioTests
         var ring = new AudioRing();
         ring.Write([16384, -16384, -32768, 0]);
         float[] output = [1, 1, 1];
-        MacPcm.Play(output, 1, new short[6], ring);
+        DevicePcm.Play(output, 1, new short[6], ring);
         CollectionAssert.AreEqual(new float[] { 0, -.5f, 0 }, output);
         Assert.AreEqual(6, ring.Quantum);
         Assert.AreEqual(1L, ring.Underruns);
+    }
+
+    [TestMethod]
+    public void SilentDevicePacketsAdvanceTheFractionalClock()
+    {
+        const int lead = 127, silence = 3609, total = 4410;
+        var source = new float[total];
+        Array.Fill(source, .5f, 0, lead);
+        Array.Fill(source, -.5f, lead + silence, total - lead - silence);
+        var expected = new AudioRing();
+        new DevicePcm(44100, 1).Capture(source, expected);
+        var actual = new AudioRing();
+        var pcm = new DevicePcm(44100, 1);
+        pcm.Capture(source.AsSpan(0, lead), actual);
+        pcm.Silence(silence, actual);
+        pcm.Capture(source.AsSpan(lead + silence), actual);
+        var a = new short[9600];
+        var b = new short[a.Length];
+        Assert.AreEqual(a.Length, expected.Read(a));
+        Assert.AreEqual(a.Length, actual.Read(b));
+        CollectionAssert.AreEqual(a, b);
+        Assert.AreEqual((short)0, b[3000]);
+        Assert.AreEqual((short)-16384, b[^1]);
+    }
+
+    [TestMethod]
+    [DataRow(0x3F)] // back speakers
+    [DataRow(0x60F)] // side speakers
+    public void SurroundMixKeepsDialogueAndSeparatesLeftFromRight(int mask)
+    {
+        var ring = new AudioRing();
+        var pcm = new DevicePcm(48000, 6, (uint)mask);
+        pcm.Capture([
+            0,0,1,0,0,0, 0,0,0,1,0,0, 0,0,0,0,1,0, 0,0,0,0,0,1, 1,1,1,0,1,1
+        ], ring);
+        var stereo = new short[10];
+        Assert.AreEqual(10, ring.Read(stereo));
+        CollectionAssert.AreEqual(new short[] { 9598,9598, 0,0, 9598,0, 0,9598, 32767,32767 }, stereo);
+        Assert.Throws<ArgumentException>(() => pcm.Capture(new float[5], ring));
     }
 
     [TestMethod]
@@ -85,7 +124,7 @@ public sealed class MacAudioTests
     static short[] Convert(int rate, float[] input, int frames)
     {
         var ring = new AudioRing();
-        var pcm = new MacPcm(rate, 2);
+        var pcm = new DevicePcm(rate, 2);
         var result = new short[2 * Audio.Rate + 8];
         int written = 0;
         for (int i = 0; i < input.Length; i += 2 * frames)
@@ -110,15 +149,15 @@ public sealed class MacAudioTests
     public void SteadyStateCallbacksAllocateNoManagedMemory()
     {
         var ring = new AudioRing();
-        var converter = new MacPcm(44100, 2);
+        var converter = new DevicePcm(44100, 2);
         var scratch = new short[480];
         var input = new float[441 * 2];
         var output = new float[480];
         void Process()
         {
             converter.Capture(input, ring);
-            MacPcm.Play(output, 2, scratch, ring);
-            MacPcm.Play(output, 2, scratch, ring);
+            DevicePcm.Play(output, 2, scratch, ring);
+            DevicePcm.Play(output, 2, scratch, ring);
         }
         Process();
         long before = GC.GetAllocatedBytesForCurrentThread();

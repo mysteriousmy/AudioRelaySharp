@@ -14,8 +14,11 @@ for path in crt/lib/x86_64/libcmt.lib sdk/lib/ucrt/x86_64/ucrt.lib sdk/lib/um/x8
   test -f "$sdk/$path" || { echo "Missing $sdk/$path" >&2; exit 1; }
 done
 temporary=$(mktemp -d)
-trap 'unlink "$temporary/Synchronization.lib"; rmdir "$temporary"' EXIT
-ln -s "$sdk/sdk/lib/um/x86_64/synchronization.lib" "$temporary/Synchronization.lib"
+trap 'rm -r -- "$temporary"' EXIT
+# Import library names in the SDK and the compatibility object differ in case.
+for name in Synchronization Gdi32 PowrProf Dnsapi DXGI; do
+  ln -s "$sdk/sdk/lib/um/x86_64/${name,,}.lib" "$temporary/$name.lib"
+done
 export LIB="$temporary;$sdk/crt/lib/x86_64;$sdk/sdk/lib/ucrt/x86_64;$sdk/sdk/lib/um/x86_64"
 dotnet publish src/Desktop -c Release -r win-x64 -p:UseAotAnywhere=false -p:DisableUnsupportedError=true \
   -p:IlcUseEnvironmentalTools=true -p:CppLinker=lld-link -p:EnableSourceLink=false \

@@ -14,7 +14,7 @@ gh run download RUN_ID -n verified-packages -D artifacts/preview
 python3 scripts/check-release.py artifacts/preview --complete
 ```
 
-The final check uses the same revision of the repository, Python 3.10+, `dpkg-deb`, `bsdtar` and `unsquashfs`. Run it on Linux. Each successful platform job also retains its own files for a few days. The combined preview APK uses a disposable development certificate. A branch run of Release cannot access the production signing environment and never creates a GitHub Release or pushes to AUR.
+The final check uses the same revision of the repository, Python 3.10+, `readelf`, `dpkg-deb`, `bsdtar` and `unsquashfs`. Run it on Linux. Each successful platform job also retains its own files for a few days. The combined preview APK uses a disposable development certificate. A branch run of Release cannot access the production signing environment and never creates a GitHub Release or pushes to AUR.
 
 ## Publish a version
 
@@ -35,9 +35,9 @@ A tag run uses the built-in `GITHUB_TOKEN`. Only the publishing job requests `co
 | Job | Files | Verification |
 | --- | --- | --- |
 | Web and source | `web.zip`, `source.zip` | Compile WebAssembly AOT once, verify browser modules and source contents. The desktop builds reuse this same client. |
-| Linux x64, ARM64 | Two each of `.tar.gz`, `.deb`, `.AppImage` | Check ELF machine types, launcher and package metadata. Compare every application file against the portable archive. Run all three forms on the matching CPU. |
+| Linux x64, ARM64 | Two each of `.tar.gz`, `.deb`, `.AppImage` | Check ELF machine types, glibc ≤ 2.27, launcher and package metadata. Run all three formats on Ubuntu 18.04 with a private PulseAudio server and X11 smoke test. Compare every application file against the portable archive. Run all three forms on the matching CPU. |
 | Arch Linux | Two `.pkg.tar.zst` files | Repack the two Linux archives using offline `makepkg`. Check .SRCINFO, CPU type, symlinks, and the installed files against the portable archives. Exercise updates on a private local Git remote. |
-| Windows x64, ARM64 | Two each of `.zip`, `-setup.exe` | Check PE types, icon resources, libdatachannel and VB-CABLE hashes. Install per-user on each Windows runner, compare files, exercise local audio and WebRTC, then uninstall. |
+| Windows x64, ARM64 | Two each of `.zip`, `-setup.exe` | Check PE types, x64 subsystem version and runtime imports, icon resources, libdatachannel and VB-CABLE hashes. Install per-user on each Windows runner, compare files, exercise local audio and WebRTC, then uninstall. |
 | macOS universal | `.zip`, `.dmg` | Verify both slices and bundle signatures. Mount the disk image, check the Applications link and run the local audio test inside the mounted bundle. |
 | Android | One `.apk` | Check both native ABIs, 16 KiB alignment, Android signature and the expected certificate on tag builds. |
 

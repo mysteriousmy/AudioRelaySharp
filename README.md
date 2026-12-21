@@ -19,7 +19,7 @@ This independent project uses its own protocol. Use AudioRelaySharp on the other
 ## Features
 
 - **Listen, speak, or do both.** Capture system playback or a microphone. Mix and match send and receive directions for each connection. Pause all streams or change individual levels.
-- **Route several devices at once.** On Linux, get a separate PipeWire speaker and microphone for each peer. On Windows and macOS, select an existing audio endpoint or virtual cable.
+- **Route several devices at once.** On Linux, get a separate virtual speaker and microphone for each peer with PipeWire or PulseAudio. On Windows and macOS, select an existing audio endpoint or virtual cable.
 - **Connect locally.** Discover nearby devices, enter an address manually or scan the desktop QR code. Review the requested directions and pair devices before sending audio.
 - **Tune the stream.** Choose Opus or PCM, adjust the playback buffer while listening and inspect jitter, lost packets, queue depth and clock drift.
 - **Use the same controls across devices.** Switch languages, pick one of six accent colors, use light or dark mode and reduce motion. Windows and Linux share a custom title bar. Linux supports native Wayland and X11.
@@ -52,11 +52,21 @@ Get the assets from the [latest GitHub Release](https://github.com/mysteriousmy/
 
 ### Windows
 
+The **x64** installer and ZIP target **Windows 7 SP1** and newer. Windows 7 compatibility is experimental. The **ARM64** build requires **Windows 10 on Arm** or newer. Choose x64 on a 64-bit Intel or AMD PC.
+
+On Windows 7, pairing keys live in the current Windows account. If you move to another account or computer, pair your devices again. The browser player falls back to secure WebSockets when WebRTC is unavailable. Use `--software` if the graphics driver cannot start the UI. The system requirements of optional virtual cable drivers are separate.
+
 Windows uses WASAPI loopback for desktop playback. No virtual driver is needed for listening. The optional VB-CABLE ZIP stays unopened until you choose to install it. The Setup program installs the app only. The EXE and installer are unsigned. Verify the release checksums before running them. The optional WebRTC library may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The web player can also use secure WebSockets.
 
 ### Linux
 
-Use a desktop session with PipeWire, a session manager such as WirePlumber, and the PipeWire tools including `pw-dump`. Portable builds also depend on system glibc, OpenSSL and ICU. Run `uname -m` to choose between `x86_64` and `aarch64`. In a directory containing one release, choose **one** of the following examples. Replace `x64` with `arm64` where appropriate.
+Both **x64 and ARM64** target **glibc 2.27** (Ubuntu 18.04). Use a supported, patched system for everyday use. These are project compatibility targets, outside the [official .NET 11 support matrix](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md) on legacy systems.
+
+- On recent desktops use PipeWire 0.3.50 or newer, a session manager such as WirePlumber and `pw-dump`.
+- Older desktops can keep PulseAudio. The app uses `libpulse` for audio and `pactl` for virtual devices. On Ubuntu 18.04 the DEB is the easiest way to get the dependencies. Keep the default PulseAudio service running.
+- Portable builds use system OpenSSL, ICU, font and windowing libraries. Install `libopus0` on Debian or Ubuntu for efficient Opus encoding.
+
+Run `uname -m` to choose between `x86_64` and `aarch64`. In a directory containing one release, choose **one** of the following examples. Replace `x64` with `arm64` where appropriate.
 
 ```sh
 # Debian / Ubuntu
@@ -76,7 +86,7 @@ tar -xzf AudioRelaySharp-*-linux-x64.tar.gz
 
 **Arch Linux** — The local package includes the web player, launcher, desktop entry and icons. See [Arch installation and AUR status](docs/aur.md) for verification, local builds with `paru`, and the `paru` and `yay` commands to use after the first AUR upload.
 
-The release builds target Ubuntu 22.04 or newer and distributions with comparable system libraries. The Debian package requires glibc 2.35 or newer. If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`. On Wayland the client connects directly to the compositor. To force a backend, quit the running instance and set `AWAUI_LINUX_BACKEND=x11` or `AWAUI_LINUX_BACKEND=wayland` before the launch command. On niri, minimize hides the window. Launch the app again to restore the same session.
+If automatic detection picks the wrong server, run `ARS_LINUX_AUDIO=pulse audiorelaysharp` or `ARS_LINUX_AUDIO=pipewire audiorelaysharp`. If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`. On Wayland the client connects directly to the compositor. To force a backend, quit the running instance and set `AWAUI_LINUX_BACKEND=x11` or `AWAUI_LINUX_BACKEND=wayland` before the launch command. On niri, minimize hides the window. Launch the app again to restore the same session.
 
 ### macOS and Android
 
@@ -112,7 +122,7 @@ On the computer, choose a **Receive on** device under **When others connect**, t
 
 | Computer | Receive phone audio on | Select as the meeting microphone |
 | --- | --- | --- |
-| Linux | **Virtual mic per device** | The AudioRelaySharp input named for your phone |
+| Linux | **Virtual mic per device** | The AudioRelaySharp input for your phone. On PulseAudio, select the input without the `_bus` suffix. |
 | Windows | The playback side of a virtual cable, e.g. **CABLE Input** | **CABLE Output** |
 | macOS | An installed virtual device such as [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) | The same virtual device |
 
@@ -195,7 +205,11 @@ python3 scripts/check-release.py
 
 Use `linux-arm64` or `win-arm64` on an Arm build host. Omit `--installers` for portable packages. Desktop and Android releases use NativeAOT. The browser uses WebAssembly AOT. Local APKs use a development key unless you supply your own signing configuration. See the [build guide](docs/build.md), [architecture](docs/architecture.md), [verification notes](docs/verification.md), [release guide](docs/releasing.md) and [release workflow](https://github.com/mysteriousmy/AudioRelaySharp/blob/main/.github/workflows/release.yml).
 
+Linux releases pin the glibc ABI using AotAnywhere and Zig. Build Windows x64 with MSVC for the Windows 7 target. From Linux, use `ARS_WIN_LINKER=xwin ARS_WINDOWS_SDK=/path/to/xwin bash scripts/cross-win.sh` with an SDK and CRT import library tree. The default MinGW cross-build is for newer Windows versions. See the [compatibility tests](docs/verification.md).
+
 ## Acknowledgments
+
+The Windows x64 compatibility build uses [YY-Thunks](https://github.com/Chuyu-Team/YY-Thunks) and [VC-LTL](https://github.com/Chuyu-Team/VC-LTL5). Thanks also to the [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/) contributors.
 
 Thanks to the contributors to [AwAUI](https://github.com/AwAUI/AwAUI) and [AwA.Arc](https://github.com/AwAUI/AwA.Arc) for the UI and icons, [.NET](https://github.com/dotnet/runtime) and [AotAnywhere](https://www.nuget.org/packages/StuDev.AotAnywhere) for the native toolchain, [PipeWire](https://pipewire.org/) for Linux routing, [Opus](https://opus-codec.org/) and [Concentus](https://github.com/lostromb/concentus) for audio coding, [libdatachannel](https://github.com/paullouisageneau/libdatachannel) for WebRTC, [QRCoder](https://github.com/codebude/QRCoder) for QR codes, [Noto](https://github.com/notofonts) for type, and [AppImage](https://appimage.org/) and [Inno Setup](https://jrsoftware.org/isinfo.php) for packaging.
 

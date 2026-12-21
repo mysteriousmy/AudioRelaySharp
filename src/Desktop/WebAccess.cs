@@ -55,7 +55,11 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                 o.AddServerHeader = false;
                 o.Limits.MaxConcurrentConnections = 100;
                 o.Limits.MaxConcurrentUpgradedConnections = 16;
-                o.Listen(IPAddress.Any, Config.WebPort, l => l.UseHttps(engine.Profile.Certificate));
+                o.Listen(IPAddress.Any, Config.WebPort, l => l.UseHttps(engine.Profile.Certificate, https =>
+                {
+                    if (OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(6, 2))
+                        https.SslProtocols = System.Security.Authentication.SslProtocols.Tls12;
+                }));
             });
             var next = builder.Build();
             next.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10), KeepAliveTimeout = TimeSpan.FromSeconds(10) });

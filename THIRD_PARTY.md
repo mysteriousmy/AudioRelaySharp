@@ -8,6 +8,8 @@ The original AudioRelaySharp sources are available under the [MIT license](LICEN
 | AwAUI 0.3.0-preview.1 | [MIT](licenses/AwAUI.txt) · [source](https://github.com/AwAUI/AwAUI) |
 | AwAUI.Arc.Core 0.3.0-preview.2 | [MIT](licenses/AwA.Arc.txt) · [source](https://github.com/AwAUI/AwA.Arc) · [icon and upstream notices](licenses/AwA.Arc-NOTICES.md) |
 | Concentus 2.2.3 | [BSD-style notices](licenses/Concentus.txt) · [source](https://github.com/lostromb/concentus) |
+| YY-Thunks 1.2.3, Windows x64 | [MIT](licenses/YY-Thunks.txt) · [corresponding source](https://github.com/Chuyu-Team/YY-Thunks/tree/b41fb80b8d316581eec0959600aeb0e7339d0e5e) |
+| VC-LTL 5.3.1, Windows x64 | [EPL-2.0](licenses/VC-LTL.txt) · [corresponding source and build files](https://github.com/Chuyu-Team/VC-LTL5/tree/cba9ab9bda943d1659b3d89aef9227f53423f0d5) |
 | libopus 1.6.1 for the web player | [BSD-style notices](licenses/Opus.txt) · [Xiph source and checksums](https://opus-codec.org/downloads/) · [WASM build script](scripts/build-web-opus.sh) |
 | QRCoder 1.7.0 | [MIT](licenses/QRCoder.txt) · [source](https://github.com/codebude/QRCoder) |
 | Subset of Noto Sans CJK SC and platform font data | [SIL OFL](licenses/Noto-OFL.txt) · [CJK source](https://github.com/notofonts/noto-cjk) · [Latin OFL](licenses/Noto-Latin-OFL.txt) · [Unicode data](licenses/UNICODE-LICENSE.txt) |
@@ -26,7 +28,9 @@ Windows x64 packages copy the unmodified `datachannel.dll` from [MediaToolkit.We
 
 Windows ARM64 packages include the unmodified [libdatachannel v0.25.0 ARM64 DLL](https://github.com/paullouisageneau/libdatachannel/releases/tag/v0.25.0), its license and its bundled dependency notices under `licenses/libdatachannel-arm64/`. Its [source code](https://github.com/paullouisageneau/libdatachannel/tree/v0.25.0) and [corresponding dependencies](https://github.com/paullouisageneau/libdatachannel/tree/v0.25.0/deps) are available upstream. The application selects the matching C structure layout for the two ABI versions.
 
-Linux uses the system PipeWire library and can use system-provided libdatachannel. Neither library is copied into the Linux archive. Native desktop and browser clients can still connect via the TLS paths when WebRTC is unavailable.
+Linux uses the system PipeWire or PulseAudio libraries. It can use system-provided libopus and libdatachannel. These libraries are not copied into the Linux archive. Native desktop and browser clients can still connect via the TLS paths when WebRTC is unavailable.
+
+The Windows x64 release links the unmodified YY-Thunks and VC-LTL components from their NuGet packages. Their respective licenses apply to those components. VC-LTL source is available under EPL-2.0 at the revision linked above. AudioRelaySharp's own code remains under MIT.
 
 The universal macOS package includes the browser player and uses the WSS fallback without a bundled WebRTC library.
 

@@ -11,10 +11,18 @@
     <DefineConstants Condition="'$(Win32Desktop)' != 'true' and '$(MacDesktop)' != 'true'">$(DefineConstants);LINUX_DESKTOP</DefineConstants>
     <AppleMinOSVersion Condition="'$(MacDesktop)' == 'true'">15.0</AppleMinOSVersion>
     <UseAotAnywhere Condition="('$(Win32Desktop)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))) or ('$(MacDesktop)' == 'true' and !$([MSBuild]::IsOSPlatform('OSX')))">true</UseAotAnywhere>
+    <UseAotAnywhere Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64'">true</UseAotAnywhere>
   </PropertyGroup>
   <!-- Import the SDK props during restore so a clean cross build obtains the host Zig toolchain.
-       Native builds use the platform SDK. The package injects its targets via NuGet. -->
+       Linux also uses Zig for a reproducible glibc baseline. The package injects its targets via NuGet. -->
   <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'"/>
+  <Target Name="TargetBionicAbi" AfterTargets="OverwriteTargetTriple" Condition="'$(UseAotAnywhere)' == 'true' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64')">
+    <!-- Target the oldest supported glibc even on a newer build host. -->
+    <ItemGroup>
+      <LinkerArg Remove="--target=$(TargetTriple)" />
+      <LinkerArg Include="--target=$(TargetTriple).2.27" />
+    </ItemGroup>
+  </Target>
   <Target Name="UseCrossAppleSysroot" AfterTargets="SetAppleSysroot" Condition="'$(UseAotAnywhere)' == 'true' and '$(MacDesktop)' == 'true'">
     <PropertyGroup>
       <SysRoot Condition="'$(SysRoot)' == ''">$(AotAnywhereAppleSysroot)</SysRoot>
@@ -33,6 +41,14 @@
     <Compile Remove="Mac/*.cs" Condition="'$(MacDesktop)' != 'true'"/>
     <Compile Remove="Linux/*.cs" Condition="'$(Win32Desktop)' == 'true' or '$(MacDesktop)' == 'true'"/>
     <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+  </ItemGroup>
+  <!-- Windows CI and xwin both use the MSVC ABI. AotAnywhere's MinGW linker
+       has its own CRT and is retained for modern Windows development builds. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(UseAotAnywhere)' != 'true'">
+    <PackageReference Include="YY-Thunks" Version="1.2.3" PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="VC-LTL" Version="5.3.1" PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true" />
+    <LinkerArg Include="$(PkgYY-Thunks)/build/native/objs/x64/YY_Thunks_for_Win7.obj" />
+    <AdditionalNativeLibraryDirectories Include="$(PkgVC-LTL)/build/native/TargetPlatform/6.0.6000.0/lib/x64" />
   </ItemGroup>
   <!-- Unmodified optional MPL library. See THIRD_PARTY.md for its source and license. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">

@@ -3,13 +3,15 @@
 pkgname=audiorelaysharp-bin
 pkgver=@VERSION@
 pkgrel=@PKGREL@
-pkgdesc='Stream desktop audio and microphones over a local network with PipeWire and a web player'
+pkgdesc='Stream desktop audio and microphones over a local network with PipeWire or PulseAudio'
 arch=('x86_64' 'aarch64')
 url='https://github.com/mysteriousmy/AudioRelaySharp'
 license=('MIT' 'BSD-3-Clause' 'OFL-1.1')
-depends=('glibc' 'libgcc' 'libstdc++' 'icu' 'openssl' 'zlib' 'libpipewire' 'pipewire' 'pipewire-audio'
+depends=('glibc' 'libgcc' 'libstdc++' 'icu' 'openssl' 'zlib' 'opus' 'libpulse'
          'fontconfig' 'libx11' 'libxext' 'libxi' 'libxrandr' 'libxkbcommon' 'wayland' 'hicolor-icon-theme')
-optdepends=('wireplumber: PipeWire session and routing policy'
+optdepends=('pipewire-audio: Native audio routing on PipeWire desktops'
+            'wireplumber: PipeWire session and routing policy'
+            'pulseaudio: Alternative audio server on PulseAudio desktops'
             'libdatachannel: WebRTC for browser clients, with secure WebSocket fallback'
             'vulkan-icd-loader: Vulkan rendering with a compatible video driver'
             'libglvnd: OpenGL ES rendering')

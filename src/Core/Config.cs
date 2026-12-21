@@ -107,24 +107,68 @@ public sealed class Profile
         catch (Exception e) when (e is JsonException or IOException) { config = new(); }
         // Never start a listener or reconnect based on a malformed partial profile.
         if (!config.IsValid()) config = new();
+        var cng = Path.Combine(directory, "identity.cng");
         var path = Path.Combine(directory, "identity.pfx");
+        Certificate = OperatingSystem.IsWindows() && (File.Exists(cng) ||
+            (!OperatingSystem.IsWindowsVersionAtLeast(6, 2) && !File.Exists(path)))
+            ? WindowsIdentity(cng) : PfxIdentity(path);
+        Id = Certificate.GetCertHashString(HashAlgorithmName.SHA256);
+    }
+
+    static X509Certificate2 Issue(ECDsa key)
+    {
+        var request = new CertificateRequest("CN=AudioRelaySharp", key, HashAlgorithmName.SHA256);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        names.AddIpAddress(IPAddress.Loopback);
+        foreach (var ip in Lan.Addresses()) names.AddIpAddress(ip);
+        request.CertificateExtensions.Add(names.Build());
+        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(5));
+    }
+
+    static X509Certificate2 PfxIdentity(string path)
+    {
         if (!File.Exists(path))
         {
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-            var request = new CertificateRequest("CN=AudioRelaySharp", key, HashAlgorithmName.SHA256);
-            var names = new SubjectAlternativeNameBuilder();
-            names.AddDnsName("localhost");
-            names.AddIpAddress(IPAddress.Loopback);
-            foreach (var ip in Lan.Addresses()) names.AddIpAddress(ip);
-            request.CertificateExtensions.Add(names.Build());
-            using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(5));
+            using var cert = Issue(key);
             Write(path, cert.Export(X509ContentType.Pfx), false);
         }
         // macOS imports the identity into a temporary keychain. EphemeralKeySet is unsupported there.
         var storage = OperatingSystem.IsWindows() ? X509KeyStorageFlags.UserKeySet :
             OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet;
-        Certificate = X509CertificateLoader.LoadPkcs12FromFile(path, null, storage);
-        Id = Certificate.GetCertHashString(HashAlgorithmName.SHA256);
+        return X509CertificateLoader.LoadPkcs12FromFile(path, null, storage);
+    }
+
+    // The .NET 11 PFX loader needs CNG reusable hashes, introduced in Windows 8.
+    // Keep a non-exportable P-256 key in the user's software KSP instead. The file
+    // contains only its random 16-byte identifier and the public DER certificate.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static X509Certificate2 WindowsIdentity(string path)
+    {
+        static string Name(Guid id) => $"AudioRelaySharp-{id:N}";
+        if (!File.Exists(path))
+        {
+            var id = Guid.NewGuid();
+            using var created = CngKey.Create(CngAlgorithm.ECDsaP256, Name(id));
+            try
+            {
+                using var signer = new ECDsaCng(created);
+                using var cert = Issue(signer);
+                Write(path, [.. id.ToByteArray(), .. cert.RawData], false);
+            }
+            catch
+            {
+                created.Delete();
+                throw;
+            }
+        }
+        byte[] data = File.ReadAllBytes(path);
+        if (data.Length <= 16) throw new InvalidDataException("Invalid Windows identity");
+        using var key = CngKey.Open(Name(new Guid(data.AsSpan(0, 16))));
+        using var material = new ECDsaCng(key);
+        using var saved = X509CertificateLoader.LoadCertificate(data.AsSpan(16));
+        return saved.CopyWithPrivateKey(material);
     }
 
     static void Write(string path, byte[] data, bool replace)

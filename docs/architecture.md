@@ -29,7 +29,7 @@ flowchart LR
     J --> K[扬声器、虚拟麦克风或音频线]
 ```
 
-- `src/Core/AudioQuality.cs` 定义 48 kHz、16 位、双声道 PCM。每个基础块有 240 个采样帧、5 ms、960 字节，PCM 单向有效数据率 1536 kbps。Opus 使用可变码率，目标为 10、24、32、64、96、128、160、256、450 kbps。原生端用 Concentus，网页用 libopus WASM。10、24、32 kbps 强制编码为单声道，解码输出保持双声道。10 kbps 每 4 个基础块合成 1 个 20 ms 语音包，接收端至少准备两包。其余档位每包 5 ms。
+- `src/Core/AudioQuality.cs` 定义 48 kHz、16 位、双声道 PCM。每个基础块有 240 个采样帧、5 ms、960 字节，PCM 单向有效数据率 1536 kbps。Opus 使用可变码率，目标为 10、24、32、64、96、128、160、256、450 kbps。Linux 优先加载系统 libopus.so.0，缺少时使用 Concentus。其他原生端使用 Concentus，网页使用 libopus WASM。10、24、32 kbps 强制编码为单声道，解码输出保持双声道。10 kbps 每 4 个基础块合成 1 个 20 ms 语音包，接收端至少准备两包。其余档位每包 5 ms。
 - `SharedCapture` 对选中同一采集 ID 的会话只开一次物理输入，向每个订阅者独立写入有界缓冲。一个接收方卡住不会阻塞其他设备。虚拟设备按连接单独创建。每个原生方向独立编码或解码，无需共享接收时钟。
 - `MediaPump` 在每条路由的专用线程完成编解码、增益和分数采样校正。平台回调只移动样本。每个播放队列有 64 个包槽，按序号重排、拒绝重复包、限制积压。实际缺包时 Opus 可调用解码器丢包隐藏，PCM 用零填充。设备尚有可播样本时允许乱序包迟到。源空闲时不会不断推进序号。
 - 原生自动网络目标从 15 ms 起步，稳定后逐步降低，重新缓冲时增加。网络自适应部分通常在 10–80 ms 内。设备处理块或周期性大批到包可提高实际下限。网页自动模式初始目标 20 ms，根据队列枯竭与稳定播放时长在 15–60 ms 调整。固定缓冲为 5–200 ms，按整包向上取整，实际仍受播放块和帧长限制。时钟校正采用左右声道共用相位的线性插值，原生上限 ±3000 ppm，网页上限 ±2000 ppm。
@@ -45,6 +45,8 @@ flowchart LR
 | --- | --- |
 | `src/Desktop/Wasapi.cs` | C# 用 LibraryImport、COM 虚表和共享事件模式调用 Core Audio。采集默认或指定渲染设备的 loopback，也可打开录音端点。不使用运行时 COM 包装或内核驱动。 |
 | `src/Desktop/PipeWire.cs` | C# 调用 PipeWire 0.3 C ABI，直接创建音频流、Audio/Sink 和 Audio/Source。虚拟节点绑定流的生命周期，关闭连接后释放。刷新设备时才调用可选的 pw-dump。 |
+| `src/Desktop/Linux/PulseAudioBackend.cs`、`PulseStream.cs` | 旧版 Linux 使用 libpulse 主循环，直接读写 PCM。pactl 枚举设备并为每个连接创建独立空输出与重映射输入，挂接虚拟麦克风前先协商设备延迟。 |
+| `src/Desktop/DevicePcm.cs` | Windows 10 1703 之前使用定时轮询读取 WASAPI 回环设备的浮点混音格式。单声道复制、环绕声下混、任意分块重采样与 macOS 采集共用转换器。 |
 | `src/Desktop/Mac` | 通过 LibraryImport 接入 AUHAL。按设备 UID 枚举输入、输出与虚拟线。系统声音使用私有 [Core Audio Tap](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) 和临时聚合设备。 |
 | `src/Android` | AudioRecord、AudioTrack、MediaProjection，接入系统播放捕获、音频焦点、可选语音处理、前台服务和通知。Android 重新打开应用不会默认开始录音。 |
 | `src/Browser` | AwAUI WebAssembly AOT 界面控制会话和偏好。Dedicated Worker 处理 WebRTC DataChannel 或 WSS 及麦克风编码，AudioWorklet 重排、解码、补偿时钟并输出。两者直连，编译后的 Opus 模块在两边各有独立内存。选择 PCM 不加载 Opus。 |
@@ -90,6 +92,8 @@ Android 在 `SurfaceView` 提供有效的 `ANativeWindow` 后才绑定渲染目�
 浏览器由桌面通过 HTTPS 提供，必须先核验浏览器中的证书指纹。每个网页会话显示新的随机代码，由主机确认。当选择发送麦克风时，网页会先申请并打开麦克风，连接批准前不会把声音上传。关闭页面后停止采集。证书更换时请重新验证。浏览器配对码主要用来识别当前会话，无法替代证书校验。音质和播放缓冲存储在当前站点的 `localStorage` 中，禁用站点存储时仅在当前页面有效。
 
 默认不录音到文件，不需要云端中继或登录。应用在本机保存名称、连接地址、选项、配对信息和私钥。Linux 通常位于 `~/.local/share/AudioRelaySharp`，Windows 位于 `%LOCALAPPDATA%\AudioRelaySharp`，macOS 位于 `~/Library/Application Support/AudioRelaySharp`，Android 使用应用私有目录。桌面可用 `ARS_PROFILE` 指定独立目录。不要分享 `identity.pfx`、`settings.json` 或含有真实地址和代码的调试日志。PFX 私钥由本机文件访问权限保护，未额外设置导出密码。该版本未经过独立安全审计。
+
+Windows 7 SP1 x64 使用当前账户的 CNG 软件密钥容器持有 P-256 私钥。`identity.cng` 只记录随机容器标识和公开证书。复制该文件无法迁移私钥。其他系统继续使用原有的 `identity.pfx`。Win7 的客户端和服务端显式选择 TLS 1.2，并限制离线证书查询的等待时间。原有配对码、公钥证明和证书指纹检查保持不变。
 
 ## 限制
 

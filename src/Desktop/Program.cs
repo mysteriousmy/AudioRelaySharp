@@ -16,8 +16,10 @@ static IAudioBackend CreateBackend()
 #if MACOS_DESKTOP
     if (OperatingSystem.IsMacOSVersionAtLeast(15)) return new CoreAudioBackend();
     throw new PlatformNotSupportedException("AudioRelaySharp requires macOS 15 or later.");
+#elif LINUX_DESKTOP
+    return LinuxAudio.Create();
 #else
-    return OperatingSystem.IsWindows() ? new WasapiBackend() : new PipeWireBackend();
+    return new WasapiBackend();
 #endif
 }
 
@@ -39,7 +41,8 @@ if (args.FirstOrDefault() == "--check-local")
     }
     catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
 }
-if (OperatingSystem.IsLinux() && args.FirstOrDefault() == "--check-pipewire")
+#if LINUX_DESKTOP
+if (args.FirstOrDefault() is "--check-pipewire" or "--check-pulse")
 {
     var quality = args.FirstOrDefault(a => a.StartsWith("--opus=", StringComparison.Ordinal));
     EncodingMode mode = args.Contains("--opus") ? AudioQuality.Default : EncodingMode.Pcm;
@@ -67,9 +70,11 @@ if (OperatingSystem.IsLinux() && args.FirstOrDefault() == "--check-pipewire")
         Console.Error.WriteLine("Expected a positive duration in seconds.");
         return 2;
     }
-    return Diagnostics.PipeCheck(duration, mode, bufferMs,
+    IAudioBackend backend = args[0] == "--check-pulse" ? new PulseAudioBackend() : new PipeWireBackend();
+    return Diagnostics.LinuxCheck(backend, duration, mode, bufferMs,
         args.Contains("--tcp") ? TransportMode.Tcp : TransportMode.Auto);
 }
+#endif
 if (OperatingSystem.IsWindows() && args.FirstOrDefault() == "--check-wasapi")
 {
     WasapiBackend.timeBeginPeriod(1);
@@ -90,7 +95,7 @@ if (args.FirstOrDefault() == "--devices")
 }
 
 string home = Environment.GetEnvironmentVariable("ARS_PROFILE") ??
-    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AudioRelaySharp");
+    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "AudioRelaySharp");
 Directory.CreateDirectory(home);
 using var instance = TryClaim(home);
 if (instance == null) return 0;

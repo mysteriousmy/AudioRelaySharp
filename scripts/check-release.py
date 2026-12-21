@@ -2,6 +2,8 @@
 """Check a local package set against its hashes, expected assets and ABI."""
 import argparse
 import hashlib
+import os
+import re
 import struct
 import subprocess
 import sys
@@ -26,7 +28,7 @@ def check_files(names):
         p = PurePosixPath(name)
         require(not p.is_absolute() and ".." not in p.parts and "\\" not in name and ":" not in name,
                 f"Unexpected path {name}")
-        require(p.suffix.lower() not in {".keystore", ".jks", ".pfx", ".p12", ".key", ".pem", ".pdb", ".dbg"}
+        require(p.suffix.lower() not in {".keystore", ".jks", ".pfx", ".cng", ".p12", ".key", ".pem", ".pdb", ".dbg"}
                 and p.name not in {"settings.json", "instance.lock", ".env"}, f"Private or debug file {name}")
 
 
@@ -54,6 +56,50 @@ def check_pe(data, machine):
         require(struct.unpack_from("<H", data, offset + 4)[0] == machine, "Wrong Windows CPU architecture")
 
 
+def check_win7(exe):
+    """Check the app's load-time imports. Optional WebRTC has its own prerequisites."""
+    pe = struct.unpack_from("<I", exe, 0x3c)[0]
+    opt = pe + 24
+    require(struct.unpack_from("<H", exe, opt)[0] == 0x20b, "Expected PE32+")
+    for field in (40, 48):
+        require(struct.unpack_from("<HH", exe, opt + field) <= (6, 1), "PE requires a newer Windows version")
+    count, = struct.unpack_from("<H", exe, pe + 6)
+    sections = opt + struct.unpack_from("<H", exe, pe + 20)[0]
+
+    def file_offset(rva):
+        for pos in range(sections, sections + 40 * count, 40):
+            address, size, start = struct.unpack_from("<III", exe, pos + 12)
+            if address <= rva < address + size:
+                return start + rva - address
+        raise SystemExit(f"Invalid import RVA {rva:#x}")
+
+    imports, size = struct.unpack_from("<II", exe, opt + 120)
+    start = file_offset(imports)
+    libraries = set()
+    for pos in range(start, start + size, 20):
+        name_rva, = struct.unpack_from("<I", exe, pos + 12)
+        if not name_rva:
+            break
+        index = file_offset(name_rva)
+        libraries.add(exe[index:exe.index(b"\0", index)].decode("ascii").lower())
+    forbidden = sorted(name for name in libraries if name.startswith(("api-ms-win-", "ext-ms-win-",
+                       "ucrtbase", "vcruntime", "msvcp14")))
+    require("msvcrt.dll" in libraries and not forbidden,
+            f"Unexpected Win7 imports {sorted(libraries)}. Build win-x64 with MSVC or xwin.")
+
+
+def check_glibc(data):
+    # Look at the version needs recorded by the ELF linker. Plain strings can
+    # also occur in NativeAOT metadata and in optional library probes.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "AudioRelaySharp"
+        path.write_bytes(data)
+        info = subprocess.check_output(["readelf", "-WV", path], text=True, env={**os.environ, "LC_ALL": "C"})
+    versions = [tuple(map(int, s.split("."))) for s in re.findall(r"Name: GLIBC_([0-9.]+)\b", info)]
+    require(versions and "GLIBC_PRIVATE" not in info and max(versions) <= (2, 27),
+            f"Expected glibc <= 2.27, found {sorted(set(versions))}")
+
+
 def check_elf(data, arch):
     require(data.startswith(b"\x7fELF\x02\x01"), "Expected little-endian ELF64")
     require(struct.unpack_from("<H", data, 18)[0] == {"arm64": 183, "x64": 62}[arch],
@@ -74,6 +120,9 @@ def check_linux_installer(path, arch):
             require(not (base / ".INSTALL").exists(), "Unexpected Arch install script")
             entry = base / "usr/bin/audiorelaysharp"
         elif path.suffix == ".deb":
+            deps = subprocess.check_output(["dpkg-deb", "-f", path, "Depends"], text=True)
+            for package in ("libc6 (>= 2.27)", "libssl1.1", "libicu60", "pulseaudio-utils", "libpulse0"):
+                require(package in deps, f"Missing Debian dependency option {package}")
             for field, expected in [("Architecture", installers.DEB_ARCH[arch]), ("Package", "audiorelaysharp"),
                                     ("Version", VERSION)]:
                 actual = subprocess.check_output(["dpkg-deb", "-f", path, field], text=True).strip()
@@ -146,6 +195,7 @@ def verify(path, complete=False):
             exe = prefix + "AudioRelaySharp"
             require(archive.getmember(exe).mode & 0o111, "ELF is not executable")
             check_elf(data[exe], arch)
+            check_glibc(data[exe])
             require((ROOT / "assets/relay-128.png").read_bytes() in data[exe],
                     "Missing or outdated Linux window icon")
     else:
@@ -182,6 +232,8 @@ def verify(path, complete=False):
             require(hashlib.sha256(data[prefix+"datachannel.dll"]).hexdigest() == installers.RTC_DLL[arch],
                     "Incorrect WebRTC library")
             check_windows_icons(data[prefix+"AudioRelaySharp.exe"])
+            if arch == "x64" and (complete or path.with_name(path.stem + "-setup.exe").exists()):
+                check_win7(data[prefix+"AudioRelaySharp.exe"])
             if complete:
                 require(prefix + CABLE in data, "Missing original VB-CABLE package")
             if prefix + CABLE in data:

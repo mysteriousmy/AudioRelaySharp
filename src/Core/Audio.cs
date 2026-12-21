@@ -80,6 +80,7 @@ public interface IAudioBackend
 
 public sealed class PacketCodec : IDisposable
 {
+    readonly LinuxOpus? opus;
     readonly IOpusEncoder? encoder;
     readonly IOpusDecoder? decoder;
     readonly int frames;
@@ -88,11 +89,13 @@ public sealed class PacketCodec : IDisposable
         frames = mode.PacketSamples() / Audio.Channels;
         if (mode == EncodingMode.Pcm) return;
         int bitrate = mode.Kbps() * 1000;
+        bool voice = mode == EncodingMode.Opus10;
+        var application = voice ? OpusApplication.OPUS_APPLICATION_VOIP : OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY;
+        opus = LinuxOpus.TryCreate(encode, bitrate, application);
+        if (opus != null) return;
         if (encode)
         {
-            bool voice = mode == EncodingMode.Opus10;
-            encoder = OpusCodecFactory.CreateEncoder(Audio.Rate, Audio.Channels, voice
-                ? OpusApplication.OPUS_APPLICATION_VOIP : OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY);
+            encoder = OpusCodecFactory.CreateEncoder(Audio.Rate, Audio.Channels, application);
             encoder.Bitrate = bitrate;
             encoder.UseVBR = true;
             if (voice) encoder.SignalType = OpusSignal.OPUS_SIGNAL_VOICE;
@@ -105,6 +108,8 @@ public sealed class PacketCodec : IDisposable
 
     public int Encode(ReadOnlySpan<short> data, Span<byte> bytes)
     {
+        if (data.Length < frames * Audio.Channels || bytes.IsEmpty) throw new ArgumentException("Incomplete audio frame");
+        if (opus != null) return opus.Encode(data, bytes, frames);
         if (encoder != null) return encoder.Encode(data, frames, bytes, bytes.Length);
         MemoryMarshal.AsBytes(data).CopyTo(bytes);
         return Audio.Bytes;
@@ -112,14 +117,16 @@ public sealed class PacketCodec : IDisposable
 
     public void Decode(ReadOnlySpan<byte> bytes, Span<short> data)
     {
-        if (decoder != null)
+        if (data.Length < frames * Audio.Channels) throw new ArgumentException("Incomplete audio frame", nameof(data));
+        if (opus != null) opus.Decode(bytes, data, frames);
+        else if (decoder != null)
         {
             if (decoder.Decode(bytes, data, frames, false) != frames) data.Clear();
         }
         else if (bytes.Length == Audio.Bytes) bytes.CopyTo(MemoryMarshal.AsBytes(data));
         else data.Clear();
     }
-    public void Dispose() { encoder?.Dispose(); decoder?.Dispose(); }
+    public void Dispose() { opus?.Dispose(); encoder?.Dispose(); decoder?.Dispose(); }
 }
 
 // A fixed, bounded reorder window. Network arrivals and the media clock use separate threads.

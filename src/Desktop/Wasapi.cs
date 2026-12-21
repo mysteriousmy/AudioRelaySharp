@@ -123,11 +123,34 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 Guid iid = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
                 Check(((delegate* unmanaged[Stdcall]<nint, Guid*, uint, nint, nint*, int>)Slot(endpoint, 3))(endpoint, &iid, 23, 0, &client));
                 var fmt = new Format { Tag = 1, Channels = 2, Rate = 48000, Bits = 16, Block = 4, BytesPerSecond = 192000 };
-                // Shared, event-driven PCM with the audio engine's format converter.
-                uint flags = 0x80000000 | 0x08000000 | 0x00040000 | (loopback ? 0x00020000u : 0u);
-                Check(((delegate* unmanaged[Stdcall]<nint, int, uint, long, long, Format*, Guid*, int>)Slot(client, 3))(
-                    client, 0, flags, 0, 0, &fmt, null));
-                Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Slot(client, 13))(client, ready.SafeWaitHandle.DangerousGetHandle()));
+                var initialize = (delegate* unmanaged[Stdcall]<nint, int, uint, long, long, Format*, Guid*, int>)Slot(client, 3);
+                DevicePcm? converter = null;
+                // Before Windows 10 1703 a loopback stream never signals its capture event.
+                // Win7 also requires the endpoint's actual floating-point mix format.
+                if (loopback && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 15063))
+                {
+                    Format* mix = null;
+                    Check(((delegate* unmanaged[Stdcall]<nint, Format**, int>)Slot(client, 8))(client, &mix));
+                    try
+                    {
+                        bool floating = mix->Tag == 3 || (mix->Tag == 0xfffe && mix->Extra >= 22 &&
+                            *(Guid*)((byte*)mix + 24) == new Guid("00000003-0000-0010-8000-00AA00389B71"));
+                        if (!floating || mix->Bits != 32 || mix->Block != mix->Channels * sizeof(float))
+                            throw new IOException("Unsupported WASAPI loopback mix format");
+                        uint mask = mix->Tag == 0xfffe ? *(uint*)((byte*)mix + 20) : 0;
+                        converter = new DevicePcm((int)mix->Rate, mix->Channels, mask);
+                        fmt = *mix;
+                        Check(initialize(client, 0, 0x00020000, 0, 0, mix, null));
+                    }
+                    finally { Marshal.FreeCoTaskMem((nint)mix); }
+                }
+                else
+                {
+                    // Shared, event-driven PCM with the audio engine's format converter.
+                    uint flags = 0x80000000 | 0x08000000 | 0x00040000 | (loopback ? 0x00020000u : 0u);
+                    Check(initialize(client, 0, flags, 0, 0, &fmt, null));
+                    Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Slot(client, 13))(client, ready.SafeWaitHandle.DangerousGetHandle()));
+                }
                 uint size = 0;
                 Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(client, 4))(client, &size));
                 iid = capture ? new("C8ADBD64-E71E-48a0-A4DE-185C395CD317") : new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
@@ -139,9 +162,9 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 started = true;
                 while (!quit)
                 {
-                    ready.WaitOne(100);
+                    ready.WaitOne(converter == null ? 100 : Audio.PeriodMs);
                     if (quit) break;
-                    if (capture) Capture(stream, ring);
+                    if (capture) Capture(stream, ring, converter, fmt.Channels);
                     else
                     {
                         uint padding = 0;
@@ -158,7 +181,7 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 CoUninitialize();
             }
         }
-        static void Capture(nint stream, AudioRing ring)
+        static void Capture(nint stream, AudioRing ring, DevicePcm? converter, int channels)
         {
             Span<short> silence = stackalloc short[Audio.Samples];
             silence.Clear();
@@ -170,9 +193,18 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                     stream, &data, &frames, &flags, null, null);
                 Check(result);
                 if (frames == 0) return;
-                if ((flags & 2) == 0 && data != null) ring.Write(new ReadOnlySpan<short>(data, (int)frames * 2));
-                else for (int n = (int)frames * 2; n > 0; n -= silence.Length) ring.Write(silence[..Math.Min(n, silence.Length)]);
-                Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(stream, 4))(stream, frames));
+                try
+                {
+                    int count = checked((int)frames * channels);
+                    if (converter != null)
+                    {
+                        if ((flags & 2) == 0 && data != null) converter.Capture(new ReadOnlySpan<float>(data, count), ring);
+                        else converter.Silence((int)frames, ring);
+                    }
+                    else if ((flags & 2) == 0 && data != null) ring.Write(new ReadOnlySpan<short>(data, count));
+                    else for (int n = count; n > 0; n -= silence.Length) ring.Write(silence[..Math.Min(n, silence.Length)]);
+                }
+                finally { Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(stream, 4))(stream, frames)); }
             }
         }
         static void Render(nint stream, AudioRing ring, uint frames)

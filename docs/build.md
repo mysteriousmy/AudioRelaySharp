@@ -53,7 +53,18 @@ python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp Wayland
 python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp niri
 ```
 
-制作面向旧发行版的发布包时，可以在 `dotnet publish` 命令中追加 `-p:SysRoot=/path/to/linux-x64-sysroot`，选择匹配的 glibc、编译器运行库和 zlib。链接后使用 `readelf --version-info` 核对可执行文件实际需要的符号版本。直接在本机发布会使用宿主机的库。
+从 0.3.0 起，发布 `linux-x64` 和 `linux-arm64` 时由 AotAnywhere 1.2.1 调用 Zig，使用 `x86_64-linux-gnu.2.27` 和 `aarch64-linux-gnu.2.27`。这两个目标的最低 glibc 为 2.27，运行时还需要 OpenSSL 和 ICU。构建主机仍须能运行 .NET 11 SDK。打包检查使用 binutils 的 `readelf -WV` 检查 ELF 实际导入的版本。
+
+音频服务自动选择 PipeWire 0.3.50+ 或 PulseAudio。可用 `ARS_LINUX_AUDIO=pipewire` 和 `ARS_LINUX_AUDIO=pulse` 覆盖。PulseAudio 需要 `libpulse.so.0` 与 `pactl`，虚拟设备还用到 `module-null-sink` 和 `module-remap-source`。系统 `libopus.so.0` 可用时走原生 Opus，缺少该库的便携环境仍可使用 Concentus。
+
+单独验证一个架构时，给下面的脚本传入只含这一架构发行包的目录。Docker 测试会在全新 Ubuntu 18.04 容器中安装 DEB，运行三种格式的配对和音频自检，再用 Xvfb 测试 X11 启动。
+
+```sh
+bash scripts/test-bionic.sh artifacts/linux-test
+# 或在已装 pulseaudio、pulseaudio-utils 的主机以普通用户启动隔离测试
+bash scripts/test-pulse.sh artifacts/native-linux/AudioRelaySharp 8 --opus
+bash scripts/test-pulse.sh artifacts/native-linux/AudioRelaySharp 8 --tcp
+```
 
 ### 浏览器音频
 
@@ -106,7 +117,7 @@ bash scripts/cross-mac.sh --web-dir artifacts/wasm/wwwroot
 python3 scripts/check-release.py
 ```
 
-Windows 原来的手动链接方式仍可选用。运行 `ARS_WIN_LINKER=xwin ARS_WINDOWS_SDK=/path/to/xwin bash scripts/cross-win.sh`，自行提供 SDK、CRT 导入库和 LLVM lld-link。一般交叉构建不再需要配置这两个变量。
+从 Linux 生成 Windows 7 SP1 x64 兼容包时，使用 `ARS_WIN_LINKER=xwin ARS_WINDOWS_SDK=/path/to/xwin bash scripts/cross-win.sh`，自行提供 SDK、CRT 导入库和 LLVM lld-link。Windows 官方 x64 包通过 MSVC 链接 YY-Thunks 1.2.3 的 Win7 目标和 VC-LTL 5.3.1 的系统 CRT。两种方式都需要 NuGet 还原这两个构建依赖。默认的 AotAnywhere MinGW 交叉构建供新版 Windows 开发测试使用，不含这两个 MSVC 兼容库。Windows ARM64 的最低安装目标仍为 Windows 10 on Arm。
 
 ### macOS 15 及以上
 

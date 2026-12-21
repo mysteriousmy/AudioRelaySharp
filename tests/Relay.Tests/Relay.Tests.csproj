@@ -8,6 +8,7 @@
     <Compile Include="../../src/Android/PlaybackClock.cs" Link="PlaybackClock.cs"/>
     <Compile Include="../../src/UI/StudioTheme.cs" Link="StudioTheme.cs"/>
     <Compile Include="../../src/Native/VulkanFirstRenderer.cs" Link="VulkanFirstRenderer.cs"/>
+    <Compile Include="../../src/Desktop/DevicePcm.cs" Link="DevicePcm.cs"/>
     <Compile Include="../../src/Desktop/Mac/*.cs" Link="Mac/%(Filename)%(Extension)"/>
     <PackageReference Include="AwAUI.Rhi.Vulkan" Version="$(AwVersion)"/>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0"/>

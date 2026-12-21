@@ -1,20 +1,22 @@
-## AudioRelaySharp v0.2.6
+## AudioRelaySharp v0.3.0
 
-- **Android** — Fixed a startup crash on some Android 17 devices. The app now checks that the window is ready before adjusting the status and navigation bar icons. Install this APK over the official v0.2.5 APK to keep your settings and pairings. Thanks to [@dragove](https://github.com/dragove) for [#1](https://github.com/mysteriousmy/AudioRelaySharp/pull/1).
-- **Arch Linux** — The release now includes native `.pkg.tar.zst` packages for x86_64 and aarch64. Download the package for your CPU and install it with pacman.
+- **Linux x64 and ARM64** now target glibc 2.27 (Ubuntu 18.04). Existing PulseAudio desktops can share system sound, play incoming audio and create a virtual microphone for each connection. PipeWire remains the default on modern desktops.
+- **Windows x64** adds experimental Windows 7 SP1 support in both the installer and portable build. Use secure WebSockets if the optional WebRTC library is unavailable. Windows ARM64 still targets Windows 10 on Arm or newer.
+- **Audio** now uses the system libopus runtime on Linux. Earlier Windows versions capture the device mix directly and convert it to 48 kHz stereo.
 
 ## 更新内容
 
-- **Android** 修复部分 Android 17 设备启动闪退的问题。应用会在窗口就绪后设置状态栏和导航栏图标的明暗。使用官方 v0.2.5 的用户可直接覆盖安装，保留设置和配对记录。感谢 [@dragove](https://github.com/dragove) 提交的 [#1](https://github.com/mysteriousmy/AudioRelaySharp/pull/1)。
-- **Arch Linux** 正式版首次提供 x86_64 和 aarch64 两种架构的 `.pkg.tar.zst` 包。下载后用 pacman 安装，无需 AUR 账号。
+- **Linux x64 和 ARM64** 最低目标降到 glibc 2.27，对应 Ubuntu 18.04。已有 PulseAudio 的电脑可以直接收听、分享系统声音和按连接创建虚拟麦克风。新版桌面继续优先使用 PipeWire。
+- **Windows x64** 安装包和便携版新增 Windows 7 SP1 实验兼容。可选 WebRTC 库不可用时，网页自动使用安全 WebSocket。Windows ARM64 仍需 Windows 10 on Arm 或更新版本。
+- **音频** 在 Linux 下优先使用系统的 libopus 运行库。较早版本的 Windows 按设备混音格式采集，再转换为 48 kHz 双声道。
 
-[English guide](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.2.6/README.md) · [简体中文教程](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.2.6/README.zh-CN.md) · [Full changelog / 完整变更](https://github.com/mysteriousmy/AudioRelaySharp/compare/v0.2.5...v0.2.6)
+[English guide](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.md) · [简体中文教程](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/README.zh-CN.md) · [Full changelog / 完整变更](https://github.com/mysteriousmy/AudioRelaySharp/compare/v0.2.6...v0.3.0)
 
 | Platform / 平台 | Download / 下载 |
 | --- | --- |
 | Windows x64 / ARM64 | `-setup.exe` for installation, `.zip` for portable use |
-| Linux x64 / ARM64 | `.deb` for Debian and Ubuntu, `.AppImage` or `.tar.gz` for other PipeWire desktops |
-| Arch Linux | `audiorelaysharp-bin-…-x86_64.pkg.tar.zst` or `…-aarch64.pkg.tar.zst` · [pacman and AUR instructions / 安装指南](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.2.6/docs/aur.md) |
+| Linux x64 / ARM64 | `.deb` for Debian and Ubuntu, `.AppImage` or `.tar.gz` for other Linux desktops |
+| Arch Linux | `audiorelaysharp-bin-…-x86_64.pkg.tar.zst` or `…-aarch64.pkg.tar.zst` · [pacman and AUR instructions / 安装指南](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.0/docs/aur.md) |
 | macOS 15+ | Universal `.dmg` or `.zip` for Apple Silicon and Intel |
 | Android 8+ | `android.apk` for arm64-v8a and x86_64 |
 | Web | Included with desktop builds. The standalone client is in `web.zip`. |
@@ -22,6 +24,6 @@
 
 Download the matching CPU architecture. Verify the file against `SHA256SUMS`. Windows programs are unsigned. macOS builds are ad-hoc signed without Developer ID or notarization. The optional [VB-CABLE from VB-Audio](https://www.vb-cable.com/) is donationware. [Please support the authors](https://vb-audio.com/Services/licensing.htm). The installer does not install a driver.
 
-Windows 请按处理器架构选择安装版或便携版。Linux 支持 Wayland 和 X11，需要 PipeWire。Mac 通用版可打开 DMG 后拖入「应用程序」。Windows 程序未签名，Mac 仅有临时签名，未通过 Apple 公证。请按系统安全策略核验。
+Windows 请按处理器架构选择安装版或便携版。Linux 支持 Wayland 和 X11，可用 PipeWire 或 PulseAudio。Mac 通用版可打开 DMG 后拖入「应用程序」。Windows 程序未签名，Mac 仅有临时签名，未通过 Apple 公证。请按系统安全策略核验。
 
 If you installed an Android development build, uninstall it before installing the official APK. This removes local settings and pairings. 使用开发证书签名的 Android 测试版需先卸载，卸载会删除本地设置和配对记录。

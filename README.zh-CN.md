@@ -13,7 +13,7 @@
 ## 功能介绍
 
 - **双向音频** 可以只听电脑声音、只发送手机麦克风，或同时收发。支持逐台调节音量和静音，也可以暂停全部传输。
-- **多设备路由** Linux 可以为每台设备创建独立的 PipeWire 扬声器和麦克风。Windows 和 macOS 可以使用已有的声卡端点或虚拟音频线。
+- **多设备路由** Linux 可通过 PipeWire 或 PulseAudio 为每台设备创建独立的虚拟扬声器和麦克风。Windows 和 macOS 可以使用已有的声卡端点或虚拟音频线。
 - **局域网直连** 支持自动发现、手动填写地址、扫码打开网页。授权前可以核对配对码和请求的声音方向。
 - **音质与延迟** 支持 Opus 和 PCM，可边听边调播放缓冲，查看抖动、缺帧、队列和时钟补偿。
 - **界面与交互** 提供中英文、六种强调色、深浅模式和减少动效选项。Linux 和 Windows 共用自定义标题栏。Linux 原生支持 Wayland 和 X11。
@@ -40,9 +40,21 @@
 | 浏览器 | 电脑上点击「浏览器连接」并开启，手机扫码或用现代浏览器访问电脑给出的 HTTPS 地址。桌面包内含网页，无需另行下载 Web 包。 |
 | 源码 | `source.zip` 内含源码、字体、构建脚本及 GitHub Actions 工作流。 |
 
+### Windows 系统要求
+
+- **x64 安装版和便携版** 最低目标为 **Windows 7 SP1**，Win7 属于实验兼容。普通 64 位 Intel 和 AMD 电脑选 x64。
+- **ARM64** 最低目标仍为 **Windows 10 on Arm**。
+- Win7 的配对私钥保存在当前 Windows 用户的密钥容器中。换电脑或系统账户后请重新配对。可选 WebRTC 库无法加载时，网页会使用安全 WebSocket。遇到显卡兼容问题可通过 `AudioRelaySharp.exe --software` 启动。第三方虚拟音频线有独立的驱动要求。
+
 ### Linux 安装示例
 
-需要 PipeWire、会话管理器（推荐 WirePlumber）和包含 `pw-dump` 的工具包。便携包依赖系统的 glibc、OpenSSL 和 ICU。先用 `uname -m` 确认架构，在只包含一个版本的下载目录里选择**其中一种**方式。若输出为 `aarch64`，把下面的 `x64` 改为 `arm64`。
+x64 和 ARM64 发布包的最低目标都是 **glibc 2.27**，对应 **Ubuntu 18.04**。这里列的是本项目实测的兼容范围。旧系统已超出 [.NET 11 官方支持范围](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md)，日常使用建议选择仍有安全维护的系统。
+
+- 新版桌面推荐 PipeWire 0.3.50 及以上版本、WirePlumber 等会话管理器和包含 `pw-dump` 的工具包。
+- 较老的桌面可以继续用 PulseAudio。应用通过 `libpulse` 传输音频，通过 `pactl` 管理虚拟设备。在 Ubuntu 18.04 上推荐安装 DEB，以便自动补齐依赖，并保持系统的 PulseAudio 服务运行。
+- 便携包依赖系统的 OpenSSL、ICU、字体和窗口系统库。Debian 和 Ubuntu 安装 `libopus0` 后即可使用系统的 Opus 编解码器。
+
+先用 `uname -m` 确认架构，在只包含一个版本的下载目录里选择**其中一种**方式。若输出为 `aarch64`，把下面的 `x64` 改为 `arm64`。
 
 ```sh
 # Debian 或 Ubuntu
@@ -62,7 +74,7 @@ tar -xzf AudioRelaySharp-*-linux-x64.tar.gz
 
 **Arch Linux** 安装包内含网页播放器、命令行入口、应用菜单项和图标。校验方式、本地 `paru` 构建，以及 AUR 首次上架后可用的 `paru` 和 `yay` 命令，见 [Arch 安装与 AUR 发布指南](docs/aur.md#arch-linux-安装)。
 
-Linux 发布包以 Ubuntu 22.04 及以上版本或具备同等系统库的发行版为目标，DEB 要求 glibc 2.35 或更高版本。如果系统没有 FUSE，可以在运行 AppImage 时加上 `--appimage-extract-and-run`。
+若自动检测选错了音频服务，可以用 `ARS_LINUX_AUDIO=pulse audiorelaysharp` 或 `ARS_LINUX_AUDIO=pipewire audiorelaysharp` 手动指定。如果系统没有 FUSE，可以在运行 AppImage 时加上 `--appimage-extract-and-run`。
 
 ### 安装前注意
 
@@ -88,7 +100,7 @@ Windows 把最小化、最大化或还原、关闭放在应用顶栏右侧。拖
 
 在电脑「音频路由 → 其他设备连接我」中按下面的平台说明选择接收设备，回到「传输台」开启共享。手机主动连接电脑，将「发送给对方」设为「默认麦克风」。
 
-- **Linux** 在电脑「其他设备连接我」的接收端选择「独立虚拟麦克风」。手机连接时发送端选择默认麦克风。连接后在会议软件中选带有手机名称的 AudioRelaySharp 录音设备，断开后自动移除。
+- **Linux** 在电脑「其他设备连接我」的接收端选择「独立虚拟麦克风」。手机连接时发送端选择默认麦克风。连接后在会议软件中选对应手机的 AudioRelaySharp 录音设备，断开后自动移除。在 PulseAudio 下请选择名称不含 `_bus` 的输入设备。
 - **Windows** 在电脑接收端选择虚拟线的播放端，如 **CABLE Input**。在会议软件中选配对的录音端，如 **CABLE Output**。可用现有虚拟线或按[VB-CABLE 指南](docs/VB-CABLE.md)安装。
 - **macOS** 接收端选择已安装的 BlackHole 2ch 等虚拟设备，在会议软件中将同一设备选为麦克风。普通扬声器保持为系统输出。仅分享 Mac 系统声音时无需安装驱动。
 - **双向对讲** 在两台设备同时保留发送和接收，建议戴耳机。Android 的设置可以启用设备提供的回声消除、降噪和音频焦点。
@@ -195,7 +207,11 @@ python3 scripts/check-release.py
 
 ARM64 机器改用 `linux-arm64` 或 `win-arm64`。只生成便携包可省略 `--installers`。桌面和 Android 采用 NativeAOT，浏览器采用 WebAssembly AOT。未配置正式签名时本地 APK 使用开发证书。更多细节见[构建与打包](docs/build.md)、[架构与安全](docs/architecture.md)、[验证记录](docs/verification.md)、[发布指南](docs/releasing.md)和[发布工作流](https://github.com/mysteriousmy/AudioRelaySharp/blob/main/.github/workflows/release.yml)。
 
+Linux 发行版使用 AotAnywhere 和 Zig 固定 glibc 目标。要生成兼容 Windows 7 的 x64 版本，请在 Windows 上使用 MSVC，或准备好 SDK、CRT 导入库和 lld-link，在 Linux 上执行 `ARS_WIN_LINKER=xwin ARS_WINDOWS_SDK=/path/to/xwin bash scripts/cross-win.sh`。默认的 MinGW 交叉构建面向较新的 Windows。详见[兼容性验证](docs/verification.md)。
+
 ## 鸣谢
+
+Windows x64 兼容版用到了 [YY-Thunks](https://github.com/Chuyu-Team/YY-Thunks) 和 [VC-LTL](https://github.com/Chuyu-Team/VC-LTL5)。也感谢 [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/) 的贡献者。
 
 感谢 [AwAUI](https://github.com/AwAUI/AwAUI) 与 [AwA.Arc](https://github.com/AwAUI/AwA.Arc) 提供界面和图标，[.NET](https://github.com/dotnet/runtime) 与 [AotAnywhere](https://www.nuget.org/packages/StuDev.AotAnywhere) 提供原生工具链，[PipeWire](https://pipewire.org/) 提供 Linux 音频路由，[Opus](https://opus-codec.org/) 与 [Concentus](https://github.com/lostromb/concentus) 提供音频编解码，[libdatachannel](https://github.com/paullouisageneau/libdatachannel) 提供 WebRTC 支持。二维码、字体和安装包分别使用 [QRCoder](https://github.com/codebude/QRCoder)、[Noto](https://github.com/notofonts)、[AppImage](https://appimage.org/) 和 [Inno Setup](https://jrsoftware.org/isinfo.php)。
 

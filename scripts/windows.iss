@@ -13,11 +13,12 @@ PrivilegesRequired=lowest
 #if AppArch == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
+MinVersion=10.0
 #else
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
+MinVersion=6.1sp1
 #endif
-MinVersion=10.0
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes

@@ -4,16 +4,27 @@ using System.Text.Json;
 
 namespace Relay;
 
+internal static class AudioNode
+{
+    internal static string Name(string peer, bool capture, bool device = true)
+    {
+        string suffix = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(peer)))[..12];
+        return $"ars.{(device ? "device" : "stream")}.{(capture ? "tx" : "rx")}.{suffix}";
+    }
+}
+
 public sealed class PipeWireBackend : IAudioBackend
 {
+    internal static List<Device> StandardDevices() =>
+    [
+        new("monitor", "系统播放声音", true), new("mic", "默认麦克风", true),
+        new("virtual", "独立虚拟扬声器", true), new("default", "默认扬声器", false),
+        new("virtual", "独立虚拟麦克风", false)
+    ];
+
     public IReadOnlyList<Device> Devices()
     {
-        var devices = new List<Device>
-        {
-            new("monitor", "系统播放声音", true), new("mic", "默认麦克风", true),
-            new("virtual", "独立虚拟扬声器", true), new("default", "默认扬声器", false),
-            new("virtual", "独立虚拟麦克风", false)
-        };
+        var devices = StandardDevices();
         // pw-dump is optional and only used when refreshing the device picker.
         try
         {
@@ -96,14 +107,13 @@ internal sealed unsafe partial class PipeStream : IDisposable
             events[8] = (nint)(delegate* unmanaged[Cdecl]<nint, void>)&ProcessAudio;
             bool device = id == "virtual";
             string title = "AudioRelaySharp · " + peer;
-            string suffix = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(peer)))[..12];
             var props = pw_properties_new_string("media.type=Audio media.role=Music node.latency=240/48000 audio.channels=2");
             if (props == 0) throw new IOException("PipeWire 属性创建失败");
             void Set(string k, string v) => pw_properties_set(props, k, v);
             Set("media.category", capture ? "Capture" : "Playback");
             Set("media.class", device ? (capture ? "Audio/Sink" : "Audio/Source") :
                 (capture ? "Stream/Input/Audio" : "Stream/Output/Audio"));
-            Set("node.name", $"ars.{(device ? "device" : "stream")}.{(capture ? "tx" : "rx")}.{suffix}");
+            Set("node.name", AudioNode.Name(peer, capture, device));
             Set("node.description", title);
             Set("media.name", title);
             if (device)

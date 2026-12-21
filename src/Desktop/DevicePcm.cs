@@ -1,21 +1,23 @@
 namespace Relay;
 
-// AUHAL capture runs at the hardware clock. Keep both the filter and the exact fractional
-// position across callbacks. With a 48 kHz device there is no resampler or filter delay.
-internal sealed class MacPcm
+// WASAPI loopback and AUHAL capture run at the hardware clock. Keep the filter
+// and fractional position across callbacks. A 48 kHz device needs no resampler.
+internal sealed class DevicePcm
 {
     const int BatchFrames = 2048;
     readonly int channels, rate, taps, phases;
     readonly float[] kernel = [], historyL = [], historyR = [];
+    readonly (float Left, float Right)[] mix = [];
     readonly short[] samples = new short[BatchFrames * 2];
     int head, next;
 
-    internal MacPcm(int rate, int channels)
+    internal DevicePcm(int rate, int channels, uint speakerMask = 0)
     {
-        if (channels is < 1 or > 2 || rate is < 8000 or > 384000)
-            throw new IOException("Core Audio · unsupported device format");
+        if (channels is < 1 or > 8 || rate is < 8000 or > 384000)
+            throw new IOException("Unsupported device sample rate or channel count");
         this.channels = channels;
         this.rate = rate;
+        if (channels > 2) mix = StereoMix(channels, speakerMask);
         if (rate == Audio.Rate) return;
 
         // Windowed sinc. The cutoff follows the lower Nyquist frequency when downsampling.
@@ -44,15 +46,68 @@ internal sealed class MacPcm
         }
     }
 
+    // WAVEFORMATEXTENSIBLE interleaves speakers in ascending mask order.
+    // Fold center and surround down at -3 dB, omit LFE and reserve headroom.
+    static (float, float)[] StereoMix(int count, uint mask)
+    {
+        if (mask == 0)
+            mask = count switch { 3 => 7u, 4 => 0x33u, 5 => 0x37u, 6 => 0x3Fu, 7 => 0x70Fu, _ => 0x63Fu };
+        if (System.Numerics.BitOperations.PopCount(mask) != count)
+            throw new IOException("Invalid WASAPI speaker mask");
+        var weights = new (float Left, float Right)[count];
+        float l = 0, r = 0;
+        const float side = 0.70710678f;
+        for (int i = 0; i < count; i++, mask &= mask - 1)
+        {
+            weights[i] = System.Numerics.BitOperations.TrailingZeroCount(mask) switch
+            {
+                0 => (1, 0), 1 => (0, 1), 3 => (0, 0),
+                4 or 6 or 9 or 12 or 15 => (side, 0),
+                5 or 7 or 10 or 14 or 17 => (0, side),
+                _ => (side, side)
+            };
+            l += weights[i].Left;
+            r += weights[i].Right;
+        }
+        float scale = 1 / Math.Max(1, Math.Max(l, r));
+        for (int i = 0; i < count; i++)
+            weights[i] = (weights[i].Left * scale, weights[i].Right * scale);
+        return weights;
+    }
+
+    internal void Silence(int frames, AudioRing ring)
+    {
+        Span<float> zero = stackalloc float[Audio.Samples];
+        zero.Clear();
+        while (frames > 0)
+        {
+            int n = Math.Min(frames, zero.Length / channels);
+            Capture(zero[..(n * channels)], ring);
+            frames -= n;
+        }
+    }
+
     static short Quantize(float value) => float.IsFinite(value)
         ? (short)Math.Clamp(MathF.Round(value * 32768f), short.MinValue, short.MaxValue) : (short)0;
 
     internal void Capture(ReadOnlySpan<float> input, AudioRing ring)
     {
+        if (input.Length % channels != 0) throw new ArgumentException("Partial audio frame", nameof(input));
         int n = 0;
         for (int i = 0; i < input.Length; i += channels)
         {
             float left = input[i], right = input[i + channels - 1];
+            if (channels > 2)
+            {
+                left = right = 0;
+                for (int c = 0; c < channels; c++)
+                {
+                    float sample = input[i + c];
+                    if (!float.IsFinite(sample)) continue;
+                    left += sample * mix[c].Left;
+                    right += sample * mix[c].Right;
+                }
+            }
             if (rate == Audio.Rate)
             {
                 samples[n++] = Quantize(left);

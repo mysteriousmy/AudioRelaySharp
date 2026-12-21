@@ -25,7 +25,7 @@ internal sealed class CoreAudioBackend : IAudioBackend
         readonly Format hardware;
         readonly float[] input = [];
         readonly short[] output = [];
-        readonly MacPcm? converter;
+        readonly DevicePcm? converter;
         readonly Timer? watchdog;
         readonly ProcessTap? tap;
         GCHandle context;
@@ -76,7 +76,7 @@ internal sealed class CoreAudioBackend : IAudioBackend
                 if (capture)
                 {
                     input = new float[maxFrames * channels];
-                    converter = new MacPcm((int)Math.Round(hardware.Rate), (int)channels);
+                    converter = new DevicePcm((int)Math.Round(hardware.Rate), (int)channels);
                 }
                 else output = new short[maxFrames * 2];
 
@@ -131,7 +131,7 @@ internal sealed class CoreAudioBackend : IAudioBackend
             {
                 if (buffers == null || buffers->Count != 1 || buffers->Data == null ||
                     buffers->Channels != channels || buffers->Bytes < bytes) return -50;
-                MacPcm.Play(new Span<float>(buffers->Data, count), (int)channels, output, ring);
+                DevicePcm.Play(new Span<float>(buffers->Data, count), (int)channels, output, ring);
                 buffers->Bytes = bytes;
             }
             return 0;

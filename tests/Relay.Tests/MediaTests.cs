@@ -8,6 +8,21 @@ namespace RelayTests;
 public class MediaTests
 {
     [TestMethod]
+    [DataRow(EncodingMode.Opus10)]
+    [DataRow(EncodingMode.Opus128)]
+    [DataRow(EncodingMode.Opus450)]
+    public void OpusRejectsTruncatedSampleBuffersBeforeCallingTheCodec(EncodingMode mode)
+    {
+        using var encoder = new PacketCodec(mode, true);
+        using var decoder = new PacketCodec(mode, false);
+        var partial = new short[mode.PacketSamples() - 1];
+        var packet = new byte[Audio.Bytes];
+        Assert.Throws<ArgumentException>(() => encoder.Encode(partial, packet));
+        Assert.Throws<ArgumentException>(() => encoder.Encode(new short[mode.PacketSamples()], []));
+        Assert.Throws<ArgumentException>(() => decoder.Decode(packet, partial));
+    }
+
+    [TestMethod]
     public void AudioRingWrapsAndPadsWithoutOverwritingUnreadFrames()
     {
         var q = new AudioRing();

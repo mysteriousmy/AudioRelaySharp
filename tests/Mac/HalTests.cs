@@ -20,7 +20,7 @@ public sealed partial class HalTests
     public static void Setup(TestContext _)
     {
         var lib = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "libarsprobe.so"));
-        NativeLibrary.SetDllImportResolver(typeof(MacPcm).Assembly, (name, _, _) =>
+        NativeLibrary.SetDllImportResolver(typeof(DevicePcm).Assembly, (name, _, _) =>
             name is "arsprobe" or "/usr/lib/libobjc.A.dylib" || name.StartsWith("/System/Library/Frameworks/") ? lib : 0);
     }
 

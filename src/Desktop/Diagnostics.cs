@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 
 namespace Relay;
 
@@ -21,6 +23,7 @@ internal static class Diagnostics
     public static int LocalCheck()
     {
         var dir = Directory.CreateTempSubdirectory("ars-check-");
+        var testKeys = new List<string>();
         try
         {
             var audio = new LocalAudio();
@@ -28,6 +31,12 @@ internal static class Diagnostics
             {
                 var folder = Path.Combine(dir.FullName, name);
                 var first = new Profile(folder);
+                if (OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(6, 2))
+                {
+                    using var signer = first.Certificate.GetECDsaPrivateKey();
+                    if (signer is ECDsaCng cng && cng.Key.KeyName is { } nameOfKey)
+                        testKeys.Add(nameOfKey);
+                }
                 first.Certificate.Dispose();
                 var profile = new Profile(folder);
                 if (first.Id != profile.Id) throw new IOException("Identity did not survive reload");
@@ -71,7 +80,16 @@ internal static class Diagnostics
             Console.WriteLine($"Local audio · {session.Stats.Transport} · {session.Route?.Codec} · {audible} blocks · {hz:F2} Hz");
             return audible >= 100 && Math.Abs(hz - 1000) < 25 ? 0 : 1;
         }
-        finally { dir.Delete(recursive: true); }
+        finally
+        {
+            if (OperatingSystem.IsWindows())
+                foreach (string name in testKeys)
+                {
+                    using var key = CngKey.Open(name);
+                    key.Delete();
+                }
+            dir.Delete(recursive: true);
+        }
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -116,14 +134,13 @@ internal static class Diagnostics
     }
 
     // Local test peers use loopback only. No network-discoverable auto-approval mode.
-    public static int PipeCheck(int seconds, EncodingMode codec, int bufferMs, TransportMode transport)
+    public static int LinuxCheck(IAudioBackend backend, int seconds, EncodingMode codec, int bufferMs, TransportMode transport)
     {
         if (!OperatingSystem.IsLinux() || Environment.GetEnvironmentVariable("ARS_PRIVATE_AUDIO_TEST") != "1")
-            throw new InvalidOperationException("Run scripts/test-pipewire.sh in an isolated PipeWire graph.");
+            throw new InvalidOperationException("Run scripts/test-pipewire.sh or scripts/test-pulse.sh with an isolated server.");
         var dir = Directory.CreateTempSubdirectory();
         try
         {
-            var backend = new PipeWireBackend();
             RelayEngine Peer(string name, bool server)
             {
                 var p = new Profile(Path.Combine(dir.FullName, name));
@@ -141,8 +158,7 @@ internal static class Diagnostics
             if (!SpinWait.SpinUntil(() => rx.Connected && a.Links.Any(x => x.Connected), 4000))
                 throw new IOException("Pairing failed: " + a.Status + b.Status);
             var tx = a.Links.Single();
-            string Node(string peer, string id, string dir) => "ars.device." + dir + "." +
-                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(peer + " · " + id[..4])))[..12];
+            string Node(string peer, string id, string dir) => AudioNode.Name(peer + " · " + id[..4], dir == "tx");
             Thread.Sleep(650);
             var input = new AudioRing();
             var output = new AudioRing();
@@ -156,7 +172,7 @@ internal static class Diagnostics
             for (int i=0;i<pulse.Length;i++) pulse[i] = (short)(Math.Sin(Math.PI * (i/2) / 24) * 14000);
             int loud = 0, count = 0, crossings = 0, last = 0, monitored = 0;
             string preference = bufferMs == 0 ? "adaptive" : $"{bufferMs} ms";
-            Console.WriteLine($"Private PipeWire, {codec} / {rx.Stats.Transport} / 48 kHz device / {codec.PacketMs()} ms frames / {preference} buffer");
+            Console.WriteLine($"Private {backend.GetType().Name}, {codec} / {rx.Stats.Transport} / 48 kHz device / {codec.PacketMs()} ms frames / {preference} buffer");
             using var process = Process.GetCurrentProcess();
             var cpu = process.TotalProcessorTime;
             long allocated = GC.GetTotalAllocatedBytes();

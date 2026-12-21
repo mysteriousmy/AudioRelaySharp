@@ -116,11 +116,13 @@ Priority: optional
 Maintainer: AudioRelaySharp contributors <95456790+mysteriousmy@users.noreply.github.com>
 Homepage: {PROJECT}
 Installed-Size: {size}
-Depends: libc6 (>= 2.35), libgcc-s1, libstdc++6, zlib1g, libssl3 | libssl3t64, libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu-dev, libpipewire-0.3-0 | libpipewire-0.3-0t64, pipewire-bin, libx11-6, libwayland-client0, libxkbcommon0, libfontconfig1
-Recommends: wireplumber, libvulkan1, libegl1, libgles2
+Depends: libc6 (>= 2.27), libgcc-s1 | libgcc1, libstdc++6, zlib1g, libssl3t64 | libssl3 | libssl1.1, libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67 | libicu66 | libicu63 | libicu60 | libicu-dev, libopus0,
+ libpipewire-0.3-0t64 | libpipewire-0.3-0 (>= 0.3.50) | libpulse0, pipewire-bin (>= 0.3.50) | pulseaudio-utils,
+ libx11-6, libxext6, libxi6, libxrandr2, libwayland-client0, libxkbcommon0, libfontconfig1
+Recommends: wireplumber | pulseaudio, libvulkan1, libegl1, libgles2
 Description: Stream desktop audio and microphones across a local network
  Share desktop playback, listen to another device, or use a phone as a
- microphone. Includes PipeWire routing and the browser player.
+ microphone. Includes PipeWire and PulseAudio routing and the browser player.
 """, encoding="utf-8")
     for entry in base.rglob("*"):
         if not entry.is_symlink():

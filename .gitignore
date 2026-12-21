@@ -6,6 +6,7 @@ artifacts/
 *.user
 *.keystore
 *.pfx
+*.cng
 *.jks
 TestResults/
 __pycache__/

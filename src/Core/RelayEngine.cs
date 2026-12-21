@@ -307,6 +307,10 @@ public sealed class RelayEngine : IDisposable
         bool server = target == null;
         tcp.NoDelay = true;
         using var tls = new SslStream(tcp.GetStream(), false);
+        // Win7's Schannel defaults predate TLS 1.2. Specify it for this connection
+        // only, keeping OS protocol selection (including TLS 1.3) on newer systems.
+        bool win7 = OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(6, 2);
+        var protocols = win7 ? SslProtocols.Tls12 : SslProtocols.None;
         using var handshake = CancellationTokenSource.CreateLinkedTokenSource(link.Token);
         handshake.CancelAfter(10000);
         var ct = handshake.Token;
@@ -318,7 +322,8 @@ public sealed class RelayEngine : IDisposable
         Route local;
         if (server)
         {
-            await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = Profile.Certificate }, ct);
+            await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                { ServerCertificate = Profile.Certificate, EnabledSslProtocols = protocols }, ct);
             serverId = Profile.Id;
             challenge = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             // 0.1 peers validate the (unused) server codec. Keep it readable by
@@ -349,6 +354,12 @@ public sealed class RelayEngine : IDisposable
             string pin = saved?.Id ?? target!.Id;
             await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions {
                 TargetHost = "AudioRelaySharp",
+                EnabledSslProtocols = protocols,
+                // Private LAN identities never need public CA downloads. Bound the
+                // offline root lookup on Win7 without changing our fingerprint check.
+                CertificateChainPolicy = win7 ? new X509ChainPolicy {
+                    DisableCertificateDownloads = true, UrlRetrievalTimeout = TimeSpan.FromMilliseconds(250)
+                } : null,
                 RemoteCertificateValidationCallback = (_, cert, _, _) => cert != null &&
                     (pin.Length == 0 || cert.GetCertHashString(HashAlgorithmName.SHA256) == pin)
             }, ct);

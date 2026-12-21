@@ -1,5 +1,18 @@
 # AudioRelaySharp verification · 验证记录
 
+## 0.3.0 Desktop compatibility · 桌面兼容
+
+Checks below used private audio devices and a generated 1 kHz tone. They do not measure Wi-Fi or physical end-to-end latency. The Windows 7 checks used an isolated QEMU guest. Compatibility with these older platforms is maintained by this project, outside the .NET 11 [supported OS list](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
+
+| Target | Checks |
+| --- | --- |
+| Ubuntu 18.04 x64 | Verified glibc 2.27, APT installation, AppImage extract-and-run, portable launch, X11 window and local pairing. PulseAudio 11.1 virtual speaker → monitor → Opus/UDP or PCM/TCP → virtual microphone. Verified module removal. |
+| Ubuntu 18.04 ARM64 | Checked ELF imports and ran local UDP/Opus pairing under QEMU user emulation with Ubuntu arm64 glibc, ICU and OpenSSL. |
+| Modern Linux x64 | Tested native PipeWire per-peer routing, monitor capture and Opus/UDP in a private graph. |
+| Windows 7 SP1 x64 | Started the desktop, enumerated HDA endpoints and checked WASAPI loopback, identity reload, pairing, UDP/Opus and HTTPS. A protocol test client received PCM over WSS after interactive approval. The optional WebRTC DLL was unavailable in this guest. |
+
+本地测试使用隔离的虚拟声卡和 1 kHz 信号。Windows 7 SP1 在 QEMU 中验证，未测试实体声卡或第三方虚拟驱动。网页测试使用 HTTPS/WSS 协议客户端，没有测试旧版浏览器。Linux 的音频诊断和安装包验证步骤见[构建指南](build.md#linux-x64)。
+
 ## 0.2.6 Android startup · Android 启动修复
 
 Before merging [#1](https://github.com/mysteriousmy/AudioRelaySharp/pull/1), we reproduced the v0.2.5 crash on the Android 17 API 37.0 image. Android reported a successful launch, then the process exited in `PhoneWindow.getInsetsController()`. We checked the foreground activity, process and crash log for each run. The [merged revision](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50837956275) also passed 76 .NET tests and 16 browser tests.
