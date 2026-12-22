@@ -60,7 +60,7 @@ def windows_rtc(arch: str, native: Path, staging: Path):
         raise SystemExit(f"Wrong libdatachannel binary for win-{arch}")
 
 
-def windows(staging: Path, version: str, arch: str) -> Path:
+def windows(staging: Path, version: str, arch: str, compatible: bool) -> Path:
     compiler = shutil.which("ISCC.exe")
     if not compiler:
         for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
@@ -75,7 +75,8 @@ def windows(staging: Path, version: str, arch: str) -> Path:
     if not compiler:
         raise SystemExit("Inno Setup 6.3+ is required to build the Windows installer")
     output = staging.name + "-setup"
-    subprocess.run([compiler, "/Qp", f"/DAppVersion={version}", f"/DAppArch={arch}",
+    edition = "Compatible" if compatible else "Standard"
+    subprocess.run([compiler, "/Qp", f"/DAppVersion={version}", f"/DAppArch={arch}", f"/DAppEdition={edition}",
                     f"/DAppSource={staging}", f"/O{staging.parent}", f"/F{output}",
                     ROOT / "scripts/windows.iss"], check=True)
     return staging.parent / (output + ".exe")
@@ -96,22 +97,25 @@ def linux_tree(staging: Path, base: Path) -> Path:
     return dest
 
 
-def linux(staging: Path, version: str, arch: str) -> list[Path]:
+def linux(staging: Path, version: str, arch: str, compatible: bool) -> list[Path]:
     folder = staging.parent
     deb = folder / (staging.name + ".deb")
     appimage = folder / (staging.name + ".AppImage")
     base = folder / (staging.name + ".AppDir")
     dest = linux_tree(staging, base)
-    documentation = base / "usr/share/doc/audiorelaysharp"
+    package = "audiorelaysharp-compatible" if compatible else "audiorelaysharp"
+    documentation = base / "usr/share/doc" / package
     documentation.mkdir(parents=True)
     shutil.copyfile(ROOT / "LICENSE", documentation / "copyright")
     control = base / "DEBIAN"
     control.mkdir()
     size = sum((p.stat().st_size + 1023) // 1024 for p in base.rglob("*") if p.is_file() and not p.is_symlink())
-    (control / "control").write_text(f"""Package: audiorelaysharp
+    alternatives = ("Conflicts: audiorelaysharp\nReplaces: audiorelaysharp\n"
+                    f"Provides: audiorelaysharp (= {version})\n") if compatible else ""
+    (control / "control").write_text(f"""Package: {package}
 Version: {version}
 Architecture: {DEB_ARCH[arch]}
-Section: sound
+{alternatives}Section: sound
 Priority: optional
 Maintainer: AudioRelaySharp contributors <95456790+mysteriousmy@users.noreply.github.com>
 Homepage: {PROJECT}

@@ -155,8 +155,14 @@ public sealed partial class Studio
             body.Children.Add(D("split wrap runtime", D("row", I(A.Laptop), T("窗口后端","quiet"),
                 T(ui.Platform.PlatformName ?? "—","strong")), D("row",T("渲染器","quiet"),T(ui.BackendName,"strong"))));
         body.Children.Add(D("split wrap",T($"AudioRelaySharp   /   {typeof(Studio).Assembly.GetName().Version?.ToString(3)}   ·   MIT","quiet"),
-            T("AwAUI  ·  Arc  ·  .NET 11","tiny")));
+            T($"AwAUI  ·  Arc  ·  {RuntimeLabel}","tiny")));
     }
+
+#if NET10_0
+    public const string RuntimeLabel = "Compatible  ·  .NET 10";
+#else
+    public const string RuntimeLabel = ".NET 11";
+#endif
 
     void Copy(string address) => Run(async () => Toast(await Platform.Clipboard.SetTextAsync(address) ? "已复制到剪贴板" : "剪贴板不可用"));
     Node Sheet(string title, params Node?[] content)

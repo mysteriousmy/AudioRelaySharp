@@ -2,6 +2,7 @@
 AppId=org.audiorelaysharp.app
 AppName=AudioRelaySharp
 AppVersion={#AppVersion}
+AppVerName=AudioRelaySharp {#AppVersion} ({#AppEdition})
 AppPublisher=AudioRelaySharp contributors
 AppPublisherURL=https://github.com/mysteriousmy/AudioRelaySharp
 AppSupportURL=https://github.com/mysteriousmy/AudioRelaySharp/issues
@@ -25,7 +26,7 @@ SolidCompression=yes
 SetupIconFile=..\assets\relay.ico
 UninstallDisplayIcon={app}\AudioRelaySharp.exe
 VersionInfoVersion={#AppVersion}.0
-VersionInfoDescription=AudioRelaySharp {#AppArch} Setup
+VersionInfoDescription=AudioRelaySharp {#AppArch} {#AppEdition} Setup
 CloseApplications=yes
 RestartApplications=no
 

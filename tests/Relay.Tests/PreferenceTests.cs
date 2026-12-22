@@ -20,6 +20,31 @@ public class PreferenceTests
     }
 
     [TestMethod]
+    public void PartialProfilesKeepInitializersAndExplicitZeroValuesAcrossEditions()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, "settings.json"),
+                """{"Name":"Studio","Volume":0,"Dark":false,"BufferMs":0,"Future":{"x":1}}""");
+            var profile = new Profile(dir.FullName);
+            using var certificate = profile.Certificate;
+            var settings = profile.Read;
+            Assert.AreEqual("Studio", settings.Name);
+            Assert.AreEqual(0, settings.Volume);
+            Assert.AreEqual(0, settings.BufferMs);
+            Assert.IsFalse(settings.Dark);
+            Assert.IsTrue(settings.AutoReconnect);
+            Assert.IsTrue(settings.LowLatency);
+            Assert.IsFalse(settings.Host);
+            Assert.AreEqual(EncodingMode.Opus128, settings.Codec);
+            Assert.AreEqual(new Config().HostSink, settings.HostSink);
+            Assert.AreEqual(0, settings.Routes.Count);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [TestMethod]
     public void OldProfileAndWireNumbersRetainTheirMeaning()
     {
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, new[] { (int)EncodingMode.Pcm, (int)EncodingMode.Opus96,

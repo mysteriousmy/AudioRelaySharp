@@ -1,14 +1,20 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <!-- Select one framework for the entire Desktop -> UI -> Core graph. -->
+    <TargetFramework Condition="'$(ArsCompatible)' == 'true'">net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <RootNamespace>Relay</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <AwVersion>0.3.0-preview.1</AwVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ArsCompatible)' == 'true'">
+    <!-- Keep NuGet assets and NativeAOT objects separate from the .NET 11 build. -->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts/compatible</ArtifactsPath>
   </PropertyGroup>
 </Project>

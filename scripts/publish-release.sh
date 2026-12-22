@@ -8,7 +8,7 @@ dir="$(realpath "$1")"
 repo="repos/$GH_REPO"
 [[ "$(gh api "$repo/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
 (cd "$dir" && sha256sum --strict --check SHA256SUMS)
-[[ "$(wc -l < "$dir/SHA256SUMS")" == 17 ]]
+[[ "$(wc -l < "$dir/SHA256SUMS")" == 29 ]]
 # A retry may resume our own draft. Never replace an existing public release.
 marker="<!-- verified-build:$GITHUB_SHA -->"
 draft=$(gh api --paginate "$repo/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')

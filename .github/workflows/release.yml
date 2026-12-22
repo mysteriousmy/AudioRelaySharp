@@ -87,6 +87,14 @@ jobs:
             os: windows-2025
           - target: win-arm64
             os: windows-11-arm
+          - target: linux-x64-compatible
+            os: ubuntu-22.04
+          - target: linux-arm64-compatible
+            os: ubuntu-22.04-arm
+          - target: win-x64-compatible
+            os: windows-2025
+          - target: win-arm64-compatible
+            os: windows-11-arm
           - target: osx-universal
             os: macos-15
     runs-on: ${{ matrix.os }}
@@ -96,7 +104,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
+          global-json-file: ${{ endsWith(matrix.target, '-compatible') && 'scripts/compatible/global.json' || 'global.json' }}
           skip-lts-prepass: true
         env:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
@@ -109,6 +117,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends clang zlib1g-dev squashfs-tools desktop-file-utils
+      - name: Install user-mode emulation for old CPU tests
+        if: runner.os == 'Linux' && endsWith(matrix.target, '-compatible')
+        run: sudo apt-get install -y --no-install-recommends qemu-user-static
       - name: Check idle UDP shutdown on macOS
         if: runner.os == 'macOS'
         run: dotnet test tests/Relay.Tests -c Release --filter 'FullyQualifiedName~IdleReceiverStopsWithoutWaitingForAnotherPeer'
@@ -118,7 +129,11 @@ jobs:
           TARGET_RID: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          dotnet --info
+          if [[ "$TARGET_RID" == *-compatible ]]; then
+            (cd scripts/compatible && dotnet --info)
+          else
+            dotnet --info
+          fi
           if [[ "$RUNNER_OS" == "Windows" ]]; then py=python; else py=python3; fi
           "$py" --version
           "$py" scripts/release.py "$TARGET_RID" --installers --web-zip artifacts/input/*-web.zip
@@ -244,7 +259,7 @@ jobs:
           overwrite: true
 
   verify:
-    name: Build Arch packages, verify all 17 packages and generate SHA256SUMS
+    name: Build both Arch editions, verify 29 packages and generate SHA256SUMS
     needs: [tests, web, desktop, android, sign]
     if: >-
       ${{ !cancelled() && needs.tests.result == 'success' && needs.web.result == 'success'
@@ -264,10 +279,11 @@ jobs:
       - name: Build and test Arch packages for x86_64 and aarch64
         run: |
           version=$(python3 -c "import xml.etree.ElementTree as E; print(E.parse('Directory.Build.props').findtext('.//Version'))")
-          (cd dist && sha256sum -- *-linux-{x64,arm64}.tar.gz > SHA256SUMS)
+          (cd dist && sha256sum -- *-linux-{x64,arm64}{,-compatible}.tar.gz > SHA256SUMS)
           bash scripts/aur/prepare.sh "v$version" dist
+          bash scripts/aur/prepare.sh --compatible "v$version" dist
           bash tests/Packaging/aur.sh artifacts/aur/recipe
-          cp artifacts/aur/packages/*.pkg.tar.zst dist/
+          cp artifacts/aur{,-compatible}/packages/*.pkg.tar.zst dist/
       - name: Check CPU types, bundled web player, archives, installers and source tree
         run: |
           sudo apt-get update -qq

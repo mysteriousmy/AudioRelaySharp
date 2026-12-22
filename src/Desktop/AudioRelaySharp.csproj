@@ -13,6 +13,17 @@
     <UseAotAnywhere Condition="('$(Win32Desktop)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))) or ('$(MacDesktop)' == 'true' and !$([MSBuild]::IsOSPlatform('OSX')))">true</UseAotAnywhere>
     <UseAotAnywhere Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64'">true</UseAotAnywhere>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(ArsCompatible)' == 'true'">
+    <!-- These are the baseline names accepted by the .NET 10 native compiler. -->
+    <IlcInstructionSet Condition="$(RuntimeIdentifier.EndsWith('-x64'))">x86-64</IlcInstructionSet>
+    <IlcInstructionSet Condition="$(RuntimeIdentifier.EndsWith('-arm64'))">armv8-a</IlcInstructionSet>
+  </PropertyGroup>
+  <Target Name="ValidateCompatiblePublish" BeforeTargets="PrepareForPublish" Condition="'$(ArsCompatible)' == 'true'">
+    <Error Condition="'$(TargetFramework)' != 'net10.0' or '$(PublishAot)' != 'true' or
+                      ('$(RuntimeIdentifier)' != 'linux-x64' and '$(RuntimeIdentifier)' != 'linux-arm64' and
+                       '$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64')"
+           Text="Compatible releases require .NET 10 NativeAOT for Linux or Windows x64/arm64." />
+  </Target>
   <!-- Import the SDK props during restore so a clean cross build obtains the host Zig toolchain.
        Linux also uses Zig for a reproducible glibc baseline. The package injects its targets via NuGet. -->
   <Import Project="Sdk.props" Sdk="StuDev.AotAnywhere" Version="1.2.1" Condition="'$(UseAotAnywhere)' == 'true'"/>

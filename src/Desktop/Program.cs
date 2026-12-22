@@ -24,6 +24,13 @@ static IAudioBackend CreateBackend()
 #endif
 }
 
+if (args.FirstOrDefault() == "--version")
+{
+    string mode = System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported ? "JIT" : "NativeAOT";
+    Console.WriteLine($"AudioRelaySharp {typeof(Studio).Assembly.GetName().Version?.ToString(3)} " +
+        $"{Studio.RuntimeLabel} · {mode} {Environment.Version} · {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+    return 0;
+}
 if (args.FirstOrDefault() == "--check-rtc")
 {
     try { return BrowserRtc.CheckLibrary(); }

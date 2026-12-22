@@ -13,7 +13,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True
-from release import (ARCH_PACKAGES, CABLE, CABLE_HASH, MAC_MINIMUM, NAME, ROOT, VERSION, checksums, digest,
+from release import (ARCH_PACKAGES, CABLE, CABLE_HASH, COMPATIBLE, DESKTOP_RIDS, EDITIONS,
+                     MAC_MINIMUM, NAME, ROOT, VERSION, check_desktop_runtime, checksums, digest,
                      installers, macos, release_files, source_files)
 
 
@@ -106,7 +107,7 @@ def check_elf(data, arch):
             "Wrong ELF CPU architecture")
 
 
-def check_linux_installer(path, arch):
+def check_linux_installer(path, arch, edition):
     """Extract only with host tools, including for foreign architectures."""
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "root"
@@ -114,8 +115,9 @@ def check_linux_installer(path, arch):
             base.mkdir()
             subprocess.run(["bsdtar", "--no-same-owner", "-xf", path, "-C", base], check=True)
             info = (base / ".PKGINFO").read_text().splitlines()
-            for field in ("pkgname = audiorelaysharp-bin", f"pkgver = {VERSION}-1",
-                          f"arch = {ARCH_PACKAGES[path.name]}"):
+            package = f"audiorelaysharp{edition}-bin"
+            for field in (f"pkgname = {package}", f"pkgver = {VERSION}-1",
+                          f"arch = {ARCH_PACKAGES[path.name][0]}"):
                 require(field in info, f"Incorrect Arch package metadata, expected {field}")
             require(not (base / ".INSTALL").exists(), "Unexpected Arch install script")
             entry = base / "usr/bin/audiorelaysharp"
@@ -123,10 +125,14 @@ def check_linux_installer(path, arch):
             deps = subprocess.check_output(["dpkg-deb", "-f", path, "Depends"], text=True)
             for package in ("libc6 (>= 2.27)", "libssl1.1", "libicu60", "pulseaudio-utils", "libpulse0"):
                 require(package in deps, f"Missing Debian dependency option {package}")
-            for field, expected in [("Architecture", installers.DEB_ARCH[arch]), ("Package", "audiorelaysharp"),
+            for field, expected in [("Architecture", installers.DEB_ARCH[arch]), ("Package", "audiorelaysharp" + edition),
                                     ("Version", VERSION)]:
                 actual = subprocess.check_output(["dpkg-deb", "-f", path, field], text=True).strip()
                 require(actual == expected, f"Incorrect deb {field}: {actual}")
+            if edition:
+                for field in ("Conflicts", "Replaces"):
+                    value = subprocess.check_output(["dpkg-deb", "-f", path, field], text=True)
+                    require(value.strip() == "audiorelaysharp", f"Missing {field} for Compatible")
             subprocess.run(["dpkg-deb", "-x", path, base], check=True)
             entry = base / "usr/bin/audiorelaysharp"
         else:
@@ -148,12 +154,12 @@ def check_linux_installer(path, arch):
         if path.suffix == ".AppImage":
             require((base / desktop.name).read_bytes() == desktop.read_bytes(), "Inconsistent AppImage launcher")
         actual = {p.relative_to(folder).as_posix(): digest(p) for p in folder.rglob("*") if p.is_file()}
-        with tarfile.open(path.parent / f"{NAME}-linux-{arch}.tar.gz", "r:gz") as tar:
+        with tarfile.open(path.parent / f"{NAME}-linux-{arch}{edition}.tar.gz", "r:gz") as tar:
             expected = {i.name.split("/", 1)[1]: hashlib.sha256(tar.extractfile(i).read()).hexdigest()
                         for i in tar.getmembers() if i.isfile()}
         if path.name in ARCH_PACKAGES:
             # makepkg splits the app, documentation and licensing into separate /usr trees.
-            docs = base / "usr/share/doc/audiorelaysharp-bin"
+            docs = base / "usr/share/doc" / package
             icons = base / "usr/share/icons/hicolor"
             require(digest(icons / "scalable/apps/AudioRelaySharp.svg") == expected.pop("relay.svg"),
                     "Arch SVG icon mismatch")
@@ -168,11 +174,13 @@ def check_linux_installer(path, arch):
 
 def verify(path, complete=False):
     if path.name in ARCH_PACKAGES:
-        check_linux_installer(path, "arm64" if ARCH_PACKAGES[path.name] == "aarch64" else "x64")
+        machine, edition = ARCH_PACKAGES[path.name]
+        check_linux_installer(path, "arm64" if machine == "aarch64" else "x64", edition)
         return
+    compatible = COMPATIBLE + "." in path.name or path.name.endswith(COMPATIBLE + "-setup.exe")
     arch = "arm64" if "-arm64" in path.name else "x64"
     if path.suffix in {".deb", ".AppImage"}:
-        check_linux_installer(path, arch)
+        check_linux_installer(path, arch, COMPATIBLE if compatible else "")
         return
     if path.suffix == ".exe":
         # Inno's bootstrapper can be x86 on both platforms. Each native Windows
@@ -195,6 +203,7 @@ def verify(path, complete=False):
             exe = prefix + "AudioRelaySharp"
             require(archive.getmember(exe).mode & 0o111, "ELF is not executable")
             check_elf(data[exe], arch)
+            check_desktop_runtime(data[exe], compatible)
             check_glibc(data[exe])
             require((ROOT / "assets/relay-128.png").read_bytes() in data[exe],
                     "Missing or outdated Linux window icon")
@@ -226,7 +235,8 @@ def verify(path, complete=False):
             for f in source_files():
                 require(data[prefix + f.relative_to(ROOT).as_posix()] == f.read_bytes(), f"Outdated source {f}")
             return None
-        if path.name.endswith(("-win-x64.zip", "-win-arm64.zip")):
+        if path.name.startswith(NAME + "-win-"):
+            check_desktop_runtime(data[prefix + "AudioRelaySharp.exe"], compatible)
             for name in ("AudioRelaySharp.exe", "datachannel.dll"):
                 check_pe(data[prefix+name], 0xaa64 if arch == "arm64" else 0x8664)
             require(hashlib.sha256(data[prefix+"datachannel.dll"]).hexdigest() == installers.RTC_DLL[arch],
@@ -267,9 +277,9 @@ def main():
     directory = args.directory
     if args.complete:
         suffixes = {"web.zip", "source.zip", "android.apk", "osx-universal.zip", "osx-universal.dmg"}
-        for arch in ("x64", "arm64"):
-            suffixes.update({f"linux-{arch}.{ext}" for ext in ("tar.gz", "deb", "AppImage")})
-            suffixes.update({f"win-{arch}.zip", f"win-{arch}-setup.exe"})
+        for rid in DESKTOP_RIDS:
+            endings = (".tar.gz", ".deb", ".AppImage") if rid.startswith("linux-") else (".zip", "-setup.exe")
+            suffixes.update(rid + edition + ext for edition in EDITIONS for ext in endings)
         expected = {f"{NAME}-{suffix}" for suffix in suffixes} | set(ARCH_PACKAGES)
         files = {p.name for p in directory.iterdir() if p.name != "SHA256SUMS"}
         require(files == expected, f"Missing {sorted(expected-files)}, unexpected {sorted(files-expected)}")

@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 # The desktop project restores AotAnywhere when cross-linking by default.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+options=()
+target=win-x64
+if [[ ${1:-} == --compatible ]]; then
+  shift
+  target=win-x64-compatible
+  options+=(-p:ArsCompatible=true)
+fi
+out="$(realpath -m "${1:-artifacts/$target}")"
+if [[ $target == *-compatible ]]; then cd scripts/compatible; fi
 if [[ ${ARS_WIN_LINKER:-aotanywhere} == aotanywhere ]]; then
-  exec dotnet publish src/Desktop -c Release -r win-x64 -o "${1:-artifacts/win-x64}" "${@:2}"
+  exec dotnet publish "$root/src/Desktop" -c Release -r win-x64 -o "$out" "${options[@]}" "${@:2}"
 fi
 [[ $ARS_WIN_LINKER == xwin ]] || { echo "ARS_WIN_LINKER must be aotanywhere or xwin" >&2; exit 1; }
 # Optional fallback using local Windows SDK and CRT import libraries.
 : "${ARS_WINDOWS_SDK:?Set ARS_WINDOWS_SDK to the root of a local xwin SDK and CRT tree}"
-sdk="$(realpath "$ARS_WINDOWS_SDK")"
+sdk="$(cd "$root" && realpath "$ARS_WINDOWS_SDK")"
 command -v lld-link >/dev/null
 for path in crt/lib/x86_64/libcmt.lib sdk/lib/ucrt/x86_64/ucrt.lib sdk/lib/um/x86_64/synchronization.lib; do
   test -f "$sdk/$path" || { echo "Missing $sdk/$path" >&2; exit 1; }
@@ -20,6 +30,6 @@ for name in Synchronization Gdi32 PowrProf Dnsapi DXGI; do
   ln -s "$sdk/sdk/lib/um/x86_64/${name,,}.lib" "$temporary/$name.lib"
 done
 export LIB="$temporary;$sdk/crt/lib/x86_64;$sdk/sdk/lib/ucrt/x86_64;$sdk/sdk/lib/um/x86_64"
-dotnet publish src/Desktop -c Release -r win-x64 -p:UseAotAnywhere=false -p:DisableUnsupportedError=true \
+dotnet publish "$root/src/Desktop" -c Release -r win-x64 -p:UseAotAnywhere=false -p:DisableUnsupportedError=true \
   -p:IlcUseEnvironmentalTools=true -p:CppLinker=lld-link -p:EnableSourceLink=false \
-  -p:NativeDebugSymbols=false -o "${1:-artifacts/win-x64}" "${@:2}"
+  -p:NativeDebugSymbols=false -o "$out" "${options[@]}" "${@:2}"

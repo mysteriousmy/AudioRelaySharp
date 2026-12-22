@@ -22,15 +22,20 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext(".//Version")
 MAC_MINIMUM = ET.parse(ROOT / "src/Desktop/AudioRelaySharp.csproj").findtext(".//AppleMinOSVersion")
 NAME = f"AudioRelaySharp-{VERSION}"
-ARCH_PACKAGES = {f"audiorelaysharp-bin-{VERSION}-1-{arch}.pkg.tar.zst": arch
-                 for arch in ("x86_64", "aarch64")}
+COMPATIBLE = "-compatible"
+EDITIONS = ("", COMPATIBLE)
+DESKTOP_RIDS = ("linux-x64", "linux-arm64", "win-x64", "win-arm64")
+ARCH_PACKAGES = {f"audiorelaysharp{edition}-bin-{VERSION}-1-{arch}.pkg.tar.zst": (arch, edition)
+                 for arch in ("x86_64", "aarch64") for edition in EDITIONS}
 CABLE = "VBCABLE_Driver_Pack46.zip"
 CABLE_URL = "https://download.vb-audio.com/Download_CABLE/" + CABLE
 CABLE_HASH = "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90"
-TARGETS = ("linux-x64", "linux-arm64", "win-x64", "win-arm64", "osx-universal", "web", "android", "source")
+TARGETS = tuple(rid + edition for rid in DESKTOP_RIDS for edition in EDITIONS) + (
+    "osx-universal", "web", "android", "source")
 SUFFIXES = (".zip", ".apk", ".tar.gz", ".deb", ".AppImage", ".exe", ".dmg")
 SOURCE_FILES = ("LICENSE", ".gitignore", ".gitattributes", "README.md", "README.zh-CN.md", "THIRD_PARTY.md",
-                "AudioRelaySharp.slnx", "Directory.Build.props", "global.json", "scripts/aur/PKGBUILD.in")
+                "AudioRelaySharp.slnx", "Directory.Build.props", "global.json", "scripts/compatible/global.json",
+                "scripts/aur/PKGBUILD.in")
 SOURCE_DIRS = (".github", "assets", "docs", "licenses", "scripts", "src", "tests")
 SOURCE_SUFFIXES = {".cs", ".csproj", ".ico", ".icns", ".svg", ".png", ".otf", ".md", ".txt",
                    ".sh", ".py", ".xml", ".css", ".html", ".js", ".mjs", ".desktop", ".wasm", ".c",
@@ -70,12 +75,26 @@ def source_files():
                     yield path
 
 
-def publish(project: str, destination: Path, rid: str | None = None):
-    command = ["dotnet", "publish", f"src/{project}", "-c", "Release", "-o", str(destination)]
+def publish(project: str, destination: Path, rid: str | None = None, *, compatible=False):
+    # The CLI resolves global.json from its working directory. The same source
+    # graph builds with SDK 10 here while the browser and normal builds stay on 11.
+    cwd = ROOT / "scripts/compatible" if compatible else ROOT
+    command = ["dotnet", "publish", str(ROOT / "src" / project), "-c", "Release", "-o", str(destination)]
     if rid:
         command += ["-r", rid]
-    subprocess.run(command, cwd=ROOT, check=True)
+    if compatible:
+        command.append("-p:ArsCompatible=true")
+    subprocess.run(command, cwd=cwd, check=True)
     return destination
+
+
+def check_desktop_runtime(exe: bytes, compatible: bool):
+    # Check prebuilt input too. A renamed standard binary cannot run on the
+    # older CPUs, even though its PE/ELF machine and OS version are identical.
+    major = 10 if compatible else 11
+    framework = f".NETCoreApp,Version=v{major}.0".encode("ascii")
+    if framework not in exe or (compatible and b".NETCoreApp,Version=v11.0" in exe):
+        raise SystemExit(f"Expected a .NET {major} NativeAOT desktop executable")
 
 
 def zip_folder(staging: Path, result: Path):
@@ -154,11 +173,14 @@ def package(target, options, temp, web):
         x64 = options.mac_x64_dir or publish("Desktop", temp / "native-osx-x64", "osx-x64")
         macos.bundle(staging, arm, x64, ROOT / "assets/relay.icns", VERSION, MAC_MINIMUM, options.mac_identity)
     elif target != "web":
-        platform, arch = target.split("-")
+        compatible = target.endswith(COMPATIBLE)
+        rid = target.removesuffix(COMPATIBLE)
+        platform, arch = rid.split("-")
         win = platform == "win"
         out = getattr(options, platform + ("_arm64_dir" if arch == "arm64" else "_dir"))
-        out = out or publish("Desktop", temp / ("native-" + target), target)
+        out = out or publish("Desktop", temp / ("native-" + target), rid, compatible=compatible)
         exe = "AudioRelaySharp.exe" if win else "AudioRelaySharp"
+        check_desktop_runtime((out / exe).read_bytes(), compatible)
         shutil.copy2(out / exe, staging)
         if win:
             installers.windows_rtc(arch, out, staging)
@@ -183,9 +205,9 @@ def package(target, options, temp, web):
         if mac:
             outputs.append(installers.mac(staging))
         elif target.startswith("win-"):
-            outputs.append(installers.windows(staging, VERSION, arch))
+            outputs.append(installers.windows(staging, VERSION, arch, compatible))
         elif target.startswith("linux-"):
-            outputs.extend(installers.linux(staging, VERSION, arch))
+            outputs.extend(installers.linux(staging, VERSION, arch, compatible))
     return outputs
 
 

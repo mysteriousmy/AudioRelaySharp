@@ -33,6 +33,14 @@ try {
         }
     }
     $program = Join-Path $install 'AudioRelaySharp.exe'
+    $versionFile = Join-Path $work 'version.txt'
+    $version = Start-Process -FilePath $program -ArgumentList '--version' -PassThru -RedirectStandardOutput $versionFile
+    if (-not $version.WaitForExit(30000)) { $version.Kill(); throw 'Version check timed out' }
+    $version.WaitForExit()
+    $info = Get-Content -Raw $versionFile
+    $pattern = if ($zip.BaseName.EndsWith('-compatible')) { 'Compatible.*NativeAOT 10\.' } else { 'NativeAOT 11\.' }
+    if ($version.ExitCode -ne 0 -or $info -notmatch $pattern) { throw "Unexpected desktop edition: $info" }
+    Write-Host $info
     Invoke-CheckedProgram $program '--check-local'
     Invoke-CheckedProgram $program '--check-rtc'
     Write-Host 'Verified installed files, native audio loopback and WebRTC configuration.'

@@ -103,7 +103,7 @@ public sealed class Profile
     {
         Directory.CreateDirectory(directory);
         file = Path.Combine(directory, "settings.json");
-        try { config = JsonSerializer.Deserialize(File.ReadAllBytes(file), RelayJson.Default.Config) ?? new(); }
+        try { config = ReadSettings(File.ReadAllBytes(file)); }
         catch (Exception e) when (e is JsonException or IOException) { config = new(); }
         // Never start a listener or reconnect based on a malformed partial profile.
         if (!config.IsValid()) config = new();
@@ -113,6 +113,30 @@ public sealed class Profile
             (!OperatingSystem.IsWindowsVersionAtLeast(6, 2) && !File.Exists(path)))
             ? WindowsIdentity(cng) : PfxIdentity(path);
         Id = Certificate.GetCertHashString(HashAlgorithmName.SHA256);
+    }
+
+    static Config ReadSettings(byte[] json)
+    {
+#if NET10_0
+        // The .NET 10 source generator passes zero/null for every omitted init
+        // property. Supply just those defaults, leaving explicit values (even
+        // invalid ones) intact for normal deserialization and validation.
+        using var input = JsonDocument.Parse(json);
+        if (input.RootElement.ValueKind != JsonValueKind.Object) return new();
+        var defaults = JsonSerializer.SerializeToElement(new Config(), RelayJson.Default.Config);
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var field in defaults.EnumerateObject())
+                if (!input.RootElement.TryGetProperty(field.Name, out _)) field.WriteTo(writer);
+            foreach (var field in input.RootElement.EnumerateObject()) field.WriteTo(writer);
+            writer.WriteEndObject();
+        }
+        return JsonSerializer.Deserialize(buffer.WrittenSpan, RelayJson.Default.Config) ?? new();
+#else
+        return JsonSerializer.Deserialize(json, RelayJson.Default.Config) ?? new();
+#endif
     }
 
     static X509Certificate2 Issue(ECDsa key)

@@ -1,6 +1,6 @@
 # Maintainer: mysteriousmy <95456790+mysteriousmy at users dot noreply dot github dot com>
 # Packaging issues: https://github.com/mysteriousmy/AudioRelaySharp/issues
-pkgname=audiorelaysharp-bin
+pkgname=audiorelaysharp@EDITION@-bin
 pkgver=@VERSION@
 pkgrel=@PKGREL@
 pkgdesc='Stream desktop audio and microphones over a local network with PipeWire or PulseAudio'
@@ -20,8 +20,8 @@ conflicts=('audiorelaysharp')
 options=('!strip' '!debug')
 _base="$url/releases/download/v$pkgver/AudioRelaySharp-$pkgver-linux"
 source=('AudioRelaySharp.desktop')
-source_x86_64=("$_base-x64.tar.gz")
-source_aarch64=("$_base-arm64.tar.gz")
+source_x86_64=("$_base-x64@EDITION@.tar.gz")
+source_aarch64=("$_base-arm64@EDITION@.tar.gz")
 sha256sums=('@DESKTOP@')
 sha256sums_x86_64=('@X64@')
 sha256sums_aarch64=('@ARM64@')
@@ -34,7 +34,7 @@ package() {
         aarch64) rid=arm64 ;;
         *) return 1 ;;
     esac
-    cd "AudioRelaySharp-$pkgver-linux-$rid"
+    cd "AudioRelaySharp-$pkgver-linux-$rid@EDITION@"
 
     install -Dm755 AudioRelaySharp "$app/AudioRelaySharp"
     cp -r Web "$app/"
