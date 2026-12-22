@@ -281,6 +281,11 @@ def main():
             endings = (".tar.gz", ".deb", ".AppImage") if rid.startswith("linux-") else (".zip", "-setup.exe")
             suffixes.update(rid + edition + ext for edition in EDITIONS for ext in endings)
         expected = {f"{NAME}-{suffix}" for suffix in suffixes} | set(ARCH_PACKAGES)
+        # A stale direct link can serve the wrong CPU edition even if all files pass.
+        notes = (ROOT / "scripts/release-notes.md").read_text(encoding="utf-8")
+        linked = set(re.findall(r"/AudioRelaySharp/releases/download/([^\s)]+)", notes))
+        valid = {f"v{VERSION}/{name}" for name in expected | {"SHA256SUMS"}}
+        require(linked <= valid, f"Stale release download links: {sorted(linked - valid)}")
         files = {p.name for p in directory.iterdir() if p.name != "SHA256SUMS"}
         require(files == expected, f"Missing {sorted(expected-files)}, unexpected {sorted(files-expected)}")
     if args.index:

@@ -1,5 +1,26 @@
 # AudioRelaySharp verification · 验证记录
 
+## 0.3.1 Standard and Compatible · 双版本验证
+
+Windows and Linux ship in two editions. Standard uses .NET 11 NativeAOT. Compatible uses .NET 10 NativeAOT from the same source and reuses the same browser client. The [release rehearsal](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50936502130) built and checked 29 packages. Both SDKs passed 83 tests, including older profiles with omitted fields and explicit zero values.
+
+| Platform | Standard | Compatible |
+| --- | --- | --- |
+| Windows x64 | x86-64-v2, Windows 7 SP1 or newer | x86-64 with CX16, Windows 7 SP1 or newer |
+| Linux x64 | x86-64-v2, glibc 2.27+ | x86-64 with CX16, glibc 2.27+ |
+| Windows ARM64 | Armv8-A with LSE, Windows 10+ | Armv8-A, Windows 10+ |
+| Linux ARM64 | Armv8-A, glibc 2.27+ | Armv8-A, glibc 2.27+ |
+
+- **CPU tests** · Linux CI ran the Compatible local audio check under QEMU Penryn-v1 and Cortex-A53 using Ubuntu 18.04 libraries. Penryn lacks SSE4.2 and POPCNT. On x64 the .NET 10 compiler baseline is `x86-64`, but removing CX16 caused an illegal instruction at CMPXCHG16B in the NativeAOT runtime. Check the [Standard hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements) as well as the OS and drivers.
+- **Windows 7 SP1 x64** · Experimental. In a QEMU guest with a Penryn CPU model, installed the Compatible x64 rehearsal build, compared its executable, datachannel DLL and player index with the ZIP, opened the GUI, enumerated audio devices, paired, streamed over UDP / Opus, checked WASAPI loopback and uninstalled. A test client verified the server certificate, completed pairing and decoded 600 WSS / Opus 128 packets from the virtual sound card without a sequence gap. The optional WebRTC library failed to initialize on this OS. The Windows runners tested WebRTC on modern Windows.
+- **Linux** · The workflows launched the portable archive, DEB and AppImage on Ubuntu 18.04 on both native architectures. The private PulseAudio and X11 checks ran on the runners' native CPUs. Separately, two isolated Linux x64 desktops exchanged a synthetic stereo signal with one edition on each end. Each direction matched 120 of 120 signal windows over 12 seconds. Switching editions and switching back preserved both identity files, saved devices and trust records. Both reconnects passed without a pairing prompt. On Ubuntu 18.04 x64 we installed the Standard DEB, replaced it with Compatible and switched back, checking local audio after each step.
+
+These are project checks with virtual audio devices. They do not establish vendor support, real hardware latency or compatibility with every old CPU, sound card or GPU.
+
+常规版沿用 .NET 11，兼容版使用 .NET 10 NativeAOT。两版同源、协议相同，可互相连接。在隔离的 Linux 桌面上分别测试了两个传输方向，切换两端版本后再换回，设备身份和信任记录均保留，两次都能自动重连。Ubuntu 18.04 x64 上通过 APT 在两个 DEB 之间往返切换，每次都通过了本地音频自检。Linux x64 兼容版在缺少 SSE4.2 和 POPCNT 的 Penryn 模型上通过音频自检。禁用 CX16 时，.NET 10 运行时在 CMPXCHG16B 指令处退出，因此仍需 CX16。Linux ARM64 两版都以 Armv8-A 为目标。
+
+Windows 7 SP1 x64 属于实验兼容。QEMU 的 Penryn 虚拟机通过安装、回采、UDP / Opus、WSS / Opus 和卸载测试。WebRTC 在该系统中未能初始化。上述测试使用虚拟音频设备，不能推断实体旧电脑的驱动兼容性或实际延迟。
+
 ## 0.3.0 Desktop compatibility · 桌面兼容
 
 The [pre-release workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50864129593) and [v0.3.0 release workflow](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50866057746) each verified 17 packages. Both used native x64 and ARM64 runners with Ubuntu 18.04 user space in containers. The audio checks used private devices and a generated 1 kHz tone. They do not measure Wi-Fi or physical end-to-end latency. The Windows 7 checks used an isolated QEMU guest. Compatibility with these older platforms is maintained by this project, outside the .NET 11 [supported OS list](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).

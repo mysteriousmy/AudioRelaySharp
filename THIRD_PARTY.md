@@ -5,6 +5,7 @@ The original AudioRelaySharp sources are available under the [MIT license](LICEN
 | Component | License and source |
 | --- | --- |
 | .NET 11 runtime, ASP.NET Core and .NET for Android | MIT and upstream notices. [Runtime](https://github.com/dotnet/runtime/tree/v11.0.0), [ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v11.0.0), [Android](https://github.com/dotnet/android) |
+| .NET 10 runtime and ASP.NET Core (Compatible) | MIT · [Runtime](https://github.com/dotnet/runtime/tree/v10.0.16) and [notices](licenses/dotnet10-NOTICES.txt) · [ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v10.0.16) and [notices](licenses/aspnetcore10-NOTICES.txt) |
 | AwAUI 0.3.0-preview.1 | [MIT](licenses/AwAUI.txt) · [source](https://github.com/AwAUI/AwAUI) |
 | AwAUI.Arc.Core 0.3.0-preview.2 | [MIT](licenses/AwA.Arc.txt) · [source](https://github.com/AwAUI/AwA.Arc) · [icon and upstream notices](licenses/AwA.Arc-NOTICES.md) |
 | Concentus 2.2.3 | [BSD-style notices](licenses/Concentus.txt) · [source](https://github.com/lostromb/concentus) |

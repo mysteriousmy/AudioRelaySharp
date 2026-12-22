@@ -28,7 +28,21 @@
 
 从 [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) 按下表中的文件名后缀选择安装包。64 位 Intel 和 AMD 处理器选择 **x64**，64 位 Arm 处理器选择 **arm64**。使用发布包无需另装 .NET。两端请使用 AudioRelaySharp 或内置网页，本项目的协议与官方 AudioRelay 不互通。
 
-**旧电脑请先核对处理器。** Windows 和 Linux 的 x64 版需要 **x86-64-v2**，包括 SSE4.2 和 POPCNT。部分 64 位老处理器（如酷睿 2 双核）无法启动此版本。Windows ARM64 版需要 LSE。详见 [.NET 11 硬件要求](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements)和[兼容性验证](docs/verification.md)。性能有限的设备可以打开「设置 → 减少动态效果」，降低波形刷新频率。
+### 常规版和兼容版怎么选？
+
+大多数电脑直接选**常规版**。如果旧电脑的 64 位处理器缺少 SSE4.2 或 POPCNT，可以试试 **Compatible 兼容版**。例如，支持 CX16 的酷睿 2 双核可下载 `win-x64-compatible-setup.exe` 或 `linux-x64-compatible.deb`。两版功能和音频协议相同，能互相连接，每台设备选一版即可。
+
+| 处理器 | 常规版 · .NET 11 NativeAOT | Compatible 兼容版 · .NET 10 NativeAOT |
+| --- | --- | --- |
+| Windows 或 Linux x64 | x86-64-v2，含 SSE4.2 和 POPCNT | x86-64 且支持 CX16（CMPXCHG16B） |
+| Windows ARM64 | Armv8-A 且支持 LSE 原子指令 | Armv8-A |
+| Linux ARM64 | Armv8-A | Armv8-A，指令集门槛相同 |
+
+兼容版文件名在架构后多了 `-compatible`，Arch 包名为 `audiorelaysharp-compatible-bin`。切换版本前请先退出应用。两版共用设置，Windows 安装路径相同，Linux 系统安装包会互相替换。打开「设置」或运行 `AudioRelaySharp --version` 可确认当前版本。
+
+在旧款 Linux x64 电脑上可用 `grep -m1 '^flags' /proc/cpuinfo` 查看有无 `cx16`。性能有限时，可以打开「设置 → 减少动态效果」，降低波形刷新频率。另见 [.NET 11 硬件要求](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements)和[已验证的 CPU 型号](docs/verification.md)。系统和依赖库也须支持该处理器。
+
+### 安装包格式
 
 | 平台 | 使用方式 |
 | --- | --- |
@@ -57,6 +71,7 @@ x64 和 ARM64 发布包的最低目标都是 **glibc 2.27**，对应 **Ubuntu 18
 - 便携包依赖系统的 OpenSSL、ICU、字体和窗口系统库。Debian 和 Ubuntu 安装 `libopus0` 后即可使用系统的 Opus 编解码器。
 
 先用 `uname -m` 确认架构，在只包含一个版本的下载目录里选择**其中一种**方式。若输出为 `aarch64`，把下面的 `x64` 改为 `arm64`。
+安装兼容版时，下面的 `linux-x64` 改为 `linux-x64-compatible` 或 `linux-arm64-compatible`，Arch 包名改为 `audiorelaysharp-compatible-bin`。
 
 ```sh
 # Debian 或 Ubuntu
@@ -177,6 +192,8 @@ Linux 默认优先使用原生 Wayland。也可以用 `AWAUI_LINUX_BACKEND=wayla
 
 准备 .NET SDK 11.0.100 或兼容的 .NET 11 更新版本、Python 3.10+ 和 Node.js 22+。桌面解决方案可独立构建。Android 和 Web 分别安装工作负载。
 
+构建 Compatible 兼容版时，再安装 .NET SDK 10.0.405 或同一 10.0.4xx 系列的更新补丁。打包脚本会通过[单独的 global.json](scripts/compatible/global.json) 选择 SDK。两个版本共用 .NET 11 编译的 WebAssembly 播放器。
+
 ```sh
 git clone https://github.com/mysteriousmy/AudioRelaySharp.git
 cd AudioRelaySharp
@@ -195,8 +212,10 @@ python3 scripts/release.py web source --web-dir artifacts/browser/wwwroot
 
 # Linux，需要 Clang、zlib 开发包、dpkg 和 squashfs-tools
 python3 scripts/release.py linux-x64 --installers --web-dir artifacts/browser/wwwroot
+python3 scripts/release.py linux-x64-compatible --installers --web-dir artifacts/browser/wwwroot
 # Windows，需要 Visual Studio C++ 工具、Windows SDK 和 Inno Setup 6.3+
 python3 scripts/release.py win-x64 --installers --web-dir artifacts/browser/wwwroot
+python3 scripts/release.py win-x64-compatible --installers --web-dir artifacts/browser/wwwroot
 # macOS 15+，需要 Xcode 命令行工具
 python3 scripts/release.py osx-universal --installers --web-dir artifacts/browser/wwwroot
 

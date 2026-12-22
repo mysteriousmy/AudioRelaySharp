@@ -52,7 +52,7 @@ flowchart LR
 | `src/Browser` | AwAUI WebAssembly AOT 界面控制会话和偏好。Dedicated Worker 处理 WebRTC DataChannel 或 WSS 及麦克风编码，AudioWorklet 重排、解码、补偿时钟并输出。两者直连，编译后的 Opus 模块在两边各有独立内存。选择 PCM 不加载 Opus。 |
 | `src/UI` | AwAUI 共享视图，原生端使用 Arc 图标。音质和缓冲选择器在原生端与网页复用。波形、电平和统计曲线按绘制帧刷新，复用历史采样，关闭弹窗不影响音频。 |
 
-桌面和 Android 为 .NET 11 NativeAOT。浏览器目标单独编译为 WebAssembly AOT，并包含浏览器所需的运行时组件和 JS。原生平台也会使用操作系统库和已注明的第三方库。
+常规桌面版和 Android 使用 .NET 11 NativeAOT。Windows 和 Linux 另有 .NET 10 NativeAOT 兼容版，x64 目标为 x86-64（运行时仍需 CX16），ARM64 目标为 Armv8-A。两版共用音频协议、设备身份和配置目录。.NET 10 读取旧配置时先补齐缺失的字段，再走统一校验，以保留静音、自动缓冲和主题等显式选择。浏览器目标单独编译为 WebAssembly AOT，并包含浏览器所需的运行时组件和 JS。原生平台也会使用操作系统库和已注明的第三方库。
 
 Android 写入线程在等待音频样本超时后，会用已写入的帧数和 [AudioTrack 的播放位置](https://developer.android.com/reference/android/media/AudioTrack#getPlaybackHeadPosition()) 估算设备队列余量。若还能播完一整块且有额外余量，线程会在保留一块音频和 2 ms 调度时间的前提下，最多再等一块的时间。计算时按 32 位无符号计数器处理回绕，遇到超出设备容量的差值则放弃额外等待。
 

@@ -6,6 +6,8 @@
 
 The package is `audiorelaysharp-bin`. It uses the GitHub release built for your CPU. It includes the desktop app, web player, menu entry, icons and licenses. No .NET SDK is needed.
 
+From **v0.3.1**, the **Compatible** edition is available on GitHub as `audiorelaysharp-compatible-bin`. Use that name in the download, installation and package check commands below for older x64 CPUs with CX16. These packages conflict because they install the same files. Choose one. The automated AUR submission still targets only `audiorelaysharp-bin`.
+
 Starting with **v0.2.6**, [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) includes both Arch packages and `SHA256SUMS`. You can install the files with pacman even before the first AUR upload.
 
 Download the package for `uname -m` and the matching checksum list to a clean directory. Run the following commands there. The package is unsigned. Inspect the source and verify the checksum before installation.
@@ -36,11 +38,16 @@ Download the `aur-recipe` artifact from a successful workflow and extract it. Re
 To regenerate both packages from a published release in a Linux checkout, use Bash, Docker, Git, jq and an authenticated GitHub CLI. The build uses a pinned x86_64 Arch image. It repackages the two native executables offline and checks both ELF architectures. It does not emulate the ARM CPU.
 
 ```sh
-tag=v0.3.0
+tag=v0.3.1
 dist=$(mktemp -d)
 bash scripts/aur/download.sh "$tag" "$dist"
 bash scripts/aur/prepare.sh "$tag" "$dist" artifacts/aur 1
 bash tests/Packaging/aur.sh artifacts/aur/recipe
+
+# Optional Compatible packages, distributed on GitHub
+compatible=$(mktemp -d)
+bash scripts/aur/download.sh --compatible "$tag" "$compatible"
+bash scripts/aur/prepare.sh --compatible "$tag" "$compatible" artifacts/aur-compatible 1
 ```
 
 The outputs are `artifacts/aur/recipe/` and `artifacts/aur/packages/`. Each architecture has its own release URL and SHA-256 digest. The Git regression test allows only local file transport.
@@ -65,6 +72,8 @@ Each successful tagged **Release** run calls **AUR** with the published tag. Pre
 ## Arch Linux 安装
 
 包名为 `audiorelaysharp-bin`，内含原生桌面程序、网页播放器、图标、菜单项和许可证，不用装 .NET SDK。
+
+从 **v0.3.1** 起，GitHub 也提供 `audiorelaysharp-compatible-bin`，适用于支持 CX16 的旧款 x64 处理器。选择兼容版时，请在下面的 pacman 命令里使用这个包名。两版会安装到相同路径，只能选一个。自动提交到 AUR 的流程仍然只处理常规版。
 
 从 **v0.2.6** 起，可直接在 [GitHub Releases](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest) 下载两种架构的 Arch 安装包和校验清单 `SHA256SUMS`。AUR 首次上架前即可使用 pacman 安装。
 

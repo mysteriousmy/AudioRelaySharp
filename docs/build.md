@@ -19,6 +19,32 @@ dotnet run --project src/Desktop
 
 打包脚本使用 Python 3.10+ 标准库。默认输出到 `artifacts/release/`，只在本地构建。脚本为桌面包同时构建浏览器客户端。每次建议在同一工作区按顺序发布不同 RID，避免共享的中间产物互相覆盖。发布版本、推送标签、签名和失败恢复见[自动发布指南](releasing.md)。
 
+### Windows 和 Linux 的两套 NativeAOT 包
+
+从 0.3.1 开始，`linux-x64`、`linux-arm64`、`win-x64` 和 `win-arm64` 各有两个目标。常规版沿用根目录的 .NET 11 SDK。目标名加上 `-compatible` 时，脚本在 `scripts/compatible` 目录解析 SDK，使用 .NET 10.0.405 或同一 10.0.4xx 系列的较新补丁，并对 Desktop、UI、Core 统一传入 `-p:ArsCompatible=true`。两个版本的中间产物互相隔离。
+
+可将 .NET 10 SDK 与 .NET 11 SDK 安装在同一位置，或把 .NET 10 SDK 安装在仓库根目录的 `.dotnet/` 下。用以下命令确认 SDK 选择和测试结果。
+
+```sh
+dotnet --version
+(
+  cd scripts/compatible
+  dotnet --version
+  dotnet test ../../tests/Relay.Tests -c Release -p:ArsCompatible=true
+)
+```
+
+两个版本共用一份 .NET 11 WebAssembly AOT 客户端。已有客户端可传 `--web-dir artifacts/browser/wwwroot` 或 `--web-zip 路径`，此时兼容版构建机只需要 .NET 10 SDK 和对应平台原生工具。没有预构建客户端时，先在根目录安装 .NET 11 的 `wasm-tools`。下面每行在相应平台执行，ARM64 主机把架构换成 `arm64`。
+
+```sh
+python3 scripts/release.py linux-x64 linux-x64-compatible --installers
+python scripts/release.py win-x64 win-x64-compatible --installers
+```
+
+只需构建兼容版主程序时，可在 `scripts/compatible` 下执行 `dotnet publish ../../src/Desktop -c Release -r linux-x64 -p:ArsCompatible=true`。在 Linux 上交叉链接 Windows 7 x64 目标时，使用 `ARS_WIN_LINKER=xwin ARS_WINDOWS_SDK=/path/to/xwin bash scripts/cross-win.sh --compatible`。打包后用 `--version` 核对版本、NativeAOT 运行时与架构。
+
+x64 常规版以 x86-64-v2 为基线。兼容版传给 .NET 10 原生编译器的是 `x86-64`，运行时仍使用 CMPXCHG16B（CX16）。Windows ARM64 常规版需要 LSE，两端的 ARM64 兼容版都指定 `armv8-a`。Linux ARM64 常规版本身已采用 Armv8-A。安装包的系统要求和运行时支持范围见[验证记录](verification.md)。
+
 ### Linux x64
 
 安装 Clang、链接器、zlib 开发包和 Python 3。Ubuntu / Debian 的常用构建包包括 `clang`、`build-essential`、`zlib1g-dev`。安装器另需 `dpkg` 和 `squashfs-tools`。安装包测试还需要 `desktop-file-utils` 和 `binutils`。PipeWire 回路测试使用 PipeWire、WirePlumber、D-Bus 和 `pw-cli`，PulseAudio 回路测试使用 `pulseaudio` 和 `pactl`。界面需要正常的桌面会话。
@@ -53,7 +79,7 @@ python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp Wayland
 python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp niri
 ```
 
-从 0.3.0 起，发布 `linux-x64` 和 `linux-arm64` 时由 AotAnywhere 1.2.1 调用 Zig，使用 `x86_64-linux-gnu.2.27` 和 `aarch64-linux-gnu.2.27`。这两个目标的最低 glibc 为 2.27，运行时还需要 OpenSSL 和 ICU。构建主机仍须能运行 .NET 11 SDK。打包检查使用 binutils 的 `readelf -WV` 检查 ELF 实际导入的版本。
+从 0.3.0 起，发布 `linux-x64` 和 `linux-arm64` 时由 AotAnywhere 1.2.1 调用 Zig，使用 `x86_64-linux-gnu.2.27` 和 `aarch64-linux-gnu.2.27`。这两个目标的最低 glibc 为 2.27，运行时还需要 OpenSSL 和 ICU。构建主机仍须能运行所选版本的 SDK。打包检查使用 binutils 的 `readelf -WV` 检查 ELF 实际导入的版本。
 
 音频服务自动选择 PipeWire 0.3.50+ 或 PulseAudio。可用 `ARS_LINUX_AUDIO=pipewire` 和 `ARS_LINUX_AUDIO=pulse` 覆盖。PulseAudio 需要 `libpulse.so.0` 与 `pactl`，虚拟设备还用到 `module-null-sink` 和 `module-remap-source`。系统 `libopus.so.0` 可用时走原生 Opus，缺少该库的便携环境仍可使用 Concentus。
 

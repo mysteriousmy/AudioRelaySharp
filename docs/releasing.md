@@ -30,16 +30,18 @@ git tag -a "v$version" -m "AudioRelaySharp $version"
 git push origin "v$version"
 ```
 
-A tag run uses the built-in `GITHUB_TOKEN`. Only the publishing job requests `contents: write`. The job checks the commit behind the tag, uploads to a draft, compares the server's SHA-256 digests with the local bytes, then publishes. The 17 versioned artifacts and one checksum file are separate from GitHub's two automatic source downloads. The [AUR workflow](aur.md) then checks the public Linux downloads and submits the recipe when enabled. Arch downloads remain available on GitHub if the AUR job fails.
+A tag run uses the built-in `GITHUB_TOKEN`. Only the publishing job requests `contents: write`. The job checks the commit behind the tag, uploads to a draft, compares the server's SHA-256 digests with the local bytes, then publishes. The 29 versioned artifacts and one checksum file are separate from GitHub's two automatic source downloads. The [AUR workflow](aur.md) then checks the public Linux downloads and submits the recipe when enabled. Arch downloads remain available on GitHub if the AUR job fails.
 
 | Job | Files | Verification |
 | --- | --- | --- |
 | Web and source | `web.zip`, `source.zip` | Compile WebAssembly AOT once, verify browser modules and source contents. The desktop builds reuse this same client. |
-| Linux x64, ARM64 | Two each of `.tar.gz`, `.deb`, `.AppImage` | Check ELF machine types, glibc ≤ 2.27, launcher and package metadata. Run all three formats on Ubuntu 18.04 with a private PulseAudio server and X11 smoke test. Compare every application file against the portable archive. Run all three forms on the matching CPU. |
-| Arch Linux | Two `.pkg.tar.zst` files | Repack the two Linux archives using offline `makepkg`. Check .SRCINFO, CPU type, symlinks, and the installed files against the portable archives. Exercise updates on a private local Git remote. |
-| Windows x64, ARM64 | Two each of `.zip`, `-setup.exe` | Check PE types, x64 subsystem version and runtime imports, icon resources, libdatachannel and VB-CABLE hashes. Install per-user on each Windows runner, compare files, exercise local audio and WebRTC, then uninstall. |
+| Linux x64, ARM64 | Four each of `.tar.gz`, `.deb`, `.AppImage` | Check ELF machine types, glibc ≤ 2.27, launcher and package metadata. Run all three formats on Ubuntu 18.04 with a private PulseAudio server and X11 smoke test. Compare every application file against the portable archive. Run all three forms on the matching CPU. |
+| Arch Linux | Four `.pkg.tar.zst` files | Repack all four Linux archives using offline `makepkg`. Check .SRCINFO, CPU type, symlinks, and the installed files against the portable archives. Exercise updates on a private local Git remote. |
+| Windows x64, ARM64 | Four each of `.zip`, `-setup.exe` | Check PE types, x64 subsystem version and runtime imports, icon resources, libdatachannel and VB-CABLE hashes. Install per-user on each Windows runner, compare files, exercise local audio and WebRTC, then uninstall. |
 | macOS universal | `.zip`, `.dmg` | Verify both slices and bundle signatures. Mount the disk image, check the Applications link and run the local audio test inside the mounted bundle. |
 | Android | One `.apk` | Check both native ABIs, 16 KiB alignment, Android signature and the expected certificate on tag builds. |
+
+Each Windows and Linux architecture gets two builds from the same source. Standard uses the root .NET 11 SDK. Compatible uses `scripts/compatible/global.json` and `-p:ArsCompatible=true` for the entire .NET 10 NativeAOT application. Each job receives the same web archive. Verify the framework inside the binary, check the installed version and run the Compatible Linux packages under QEMU with Penryn (x64) or Cortex-A53 (ARM64). Only the Standard Arch recipe enters the optional AUR publication workflow.
 
 These checks exercise package integrity and synthetic audio. Test microphones, speakers, driver setup, network behavior and system permissions on target hardware before recommending a release for those scenarios. Windows executables are unsigned. macOS uses ad-hoc signing without notarization.
 
@@ -69,7 +71,7 @@ If a runner or dependency download fails, inspect the failed step. Rerun failed 
 
 ## 中文操作速查
 
-1. **试构建** 在 GitHub 的「Actions → Release → Run workflow」中选择 `main`。成功后下载 `verified-packages`，里面有 17 个包和校验清单，含 Arch Linux 双架构包。分支构建使用临时 Android 证书，不会发布，也无法读取正式密钥。
+1. **试构建** 在 GitHub 的「Actions → Release → Run workflow」中选择 `main`。成功后下载 `verified-packages`，里面有 29 个包和校验清单，含 Windows 和 Linux 的常规版及 Compatible 兼容版。分支构建使用临时 Android 证书，不会发布，也无法读取正式密钥。
 2. **正式发布** 更新 `Directory.Build.props` 的版本与 `scripts/release-notes.md`，合并到主分支。确认同一提交的试构建通过后，运行上面的 `git tag` 与 `git push` 命令。标签必须与版本完全一致，包括前缀 `v`。正式标签也可以手动运行发布工作流。
 3. **签名和校验** Android 签名只在受限环境运行。发布任务会先建立草稿，检查服务端的每个文件摘要及标签指向，全部一致才公开。GitHub 额外生成的两份源码下载不计入 18 个附件。正式发布后会调用 [AUR 工作流](aur.md#维护者操作)，启用后自动提交打包文件。
 4. **更新和重试** 不要替换已经公开的版本。临时故障可以对原工作流重试。正式签名密钥不能随意重新生成，否则 Android 用户无法覆盖升级。请将密钥与密码妥善离线备份。

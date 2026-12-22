@@ -38,7 +38,21 @@ This independent project uses its own protocol. Use AudioRelaySharp on the other
 
 Get the assets from the [latest GitHub Release](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest). Match the filename suffix below. Use **x64** for 64-bit Intel/AMD, **arm64** for 64-bit Arm. Native packages include the application runtime. A .NET SDK is only needed for building from source.
 
-**Check the CPU on older computers.** Windows and Linux x64 builds require **x86-64-v2**, including SSE4.2 and POPCNT. Some 64-bit PCs such as Core 2 Duo models cannot start these builds. Windows ARM64 requires LSE. See the [.NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements) and [compatibility checks](docs/verification.md). On slower machines, enable **Reduce motion** in Settings to refresh the waveform less often.
+### Which edition should I download?
+
+Most PCs can use **Standard**. If your 64-bit CPU lacks SSE4.2 or POPCNT, try **Compatible**. For instance, a Core 2 Duo with CX16 can use `win-x64-compatible-setup.exe` or `linux-x64-compatible.deb`. Both editions include the runtime and use the same audio protocol, features and settings. Choose one per device. Different devices can use different editions.
+
+| CPU | Standard · .NET 11 NativeAOT | Compatible · .NET 10 NativeAOT |
+| --- | --- | --- |
+| Windows or Linux x64 | x86-64-v2, including SSE4.2 and POPCNT | x86-64 with CX16 (CMPXCHG16B) |
+| Windows ARM64 | Armv8-A with LSE atomics | Armv8-A |
+| Linux ARM64 | Armv8-A | Armv8-A, same CPU baseline |
+
+Look for `-compatible` after the architecture, before the extension or `-setup.exe`. On Arch, choose `audiorelaysharp-compatible-bin`. Close the app before switching editions. Both Windows installers use the same location, and the Linux system packages replace each other. Check **Settings** or run `AudioRelaySharp --version` to confirm which edition is running.
+
+On Linux, check `grep -m1 '^flags' /proc/cpuinfo` for `cx16` on older x64 machines. On slower devices, enable **Reduce motion** to refresh the waveform less often. See the [.NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime#updated-minimum-hardware-requirements) and [tested CPU models](docs/verification.md). The OS and its libraries must also support your processor.
+
+### Download formats
 
 | Platform | Choose a file | How to start |
 | --- | --- | --- |
@@ -69,6 +83,7 @@ Both **x64 and ARM64** target **glibc 2.27** (Ubuntu 18.04). Use a supported, pa
 - Portable builds use system OpenSSL, ICU, font and windowing libraries. Install `libopus0` on Debian or Ubuntu for efficient Opus encoding.
 
 Run `uname -m` to choose between `x86_64` and `aarch64`. In a directory containing one release, choose **one** of the following examples. Replace `x64` with `arm64` where appropriate.
+For Compatible, replace `linux-x64` with `linux-x64-compatible` (or `linux-arm64-compatible`) and `audiorelaysharp-bin` with `audiorelaysharp-compatible-bin`.
 
 ```sh
 # Debian / Ubuntu
@@ -175,6 +190,8 @@ Opus uses variable bitrate. The lowest three tiers encode mono. At 10 kbps the m
 
 Install .NET SDK 11.0.100 or a compatible .NET 11 update, Python 3.10+ and Node.js 22+. The solution builds the desktop projects and tests. Android and Web are separate workloads.
 
+For a Compatible build also install .NET SDK 10.0.405 (or a later 10.0.4xx patch). The packaging script selects it with [a separate global.json](scripts/compatible/global.json). Keep the .NET 11 WebAssembly player for both editions.
+
 ```sh
 git clone https://github.com/mysteriousmy/AudioRelaySharp.git
 cd AudioRelaySharp
@@ -193,8 +210,10 @@ python3 scripts/release.py web source --web-dir artifacts/browser/wwwroot
 
 # Linux, with Clang, zlib headers, dpkg and squashfs-tools
 python3 scripts/release.py linux-x64 --installers --web-dir artifacts/browser/wwwroot
+python3 scripts/release.py linux-x64-compatible --installers --web-dir artifacts/browser/wwwroot
 # Windows, with Visual Studio C++ tools, Windows SDK and Inno Setup 6.3+
 python3 scripts/release.py win-x64 --installers --web-dir artifacts/browser/wwwroot
+python3 scripts/release.py win-x64-compatible --installers --web-dir artifacts/browser/wwwroot
 # macOS 15+, with Xcode command line tools
 python3 scripts/release.py osx-universal --installers --web-dir artifacts/browser/wwwroot
 

@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Use the public release bytes, including for a manual retry after an AUR outage.
 set -euo pipefail
-tag=${1:?usage: download.sh vX.Y.Z EMPTY_DIRECTORY}
+edition=
+if [[ ${1:-} == --compatible ]]; then
+    edition=-compatible
+    shift
+fi
+tag=${1:?usage: download.sh [--compatible] vX.Y.Z EMPTY_DIRECTORY}
 dir=${2:?a fresh directory for the download is required}
 [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
     echo 'Expected a stable vMAJOR.MINOR.PATCH tag' >&2
@@ -14,7 +19,7 @@ jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease ==
 
 mkdir -p "$dir"
 base="AudioRelaySharp-${tag#v}-linux"
-files=(SHA256SUMS "$base-x64.tar.gz" "$base-arm64.tar.gz")
+files=(SHA256SUMS "$base-x64$edition.tar.gz" "$base-arm64$edition.tar.gz")
 gh release download "$tag" --repo "$repo" --dir "$dir" \
     --pattern "${files[0]}" --pattern "${files[1]}" --pattern "${files[2]}"
 for name in "${files[@]}"; do
