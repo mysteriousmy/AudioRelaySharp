@@ -81,7 +81,8 @@ public sealed partial class Studio
         var local = D("card",D("row",D("iconbox",I(A.Upload)),T("其他设备连接我","h2")),
             DeviceField("发送给对方", true,config.HostSource, id => Update(c => c with { HostSource = id }),
                 OperatingSystem.IsAndroid() && Engine.Hosting ? "请先停止共享，再切换录音设备" : null),
-            DeviceField("接收对方的音频到", false,config.HostSink,id => Update(c => c with { HostSink = id })),
+            DeviceField("接收对方的音频到", false,config.HostSink,id => Update(c => c with { HostSink = id, PendingCable16 = false })),
+            host.Cable != null ? CableAction() : null,
             T("开启共享后生效。关闭一个方向会拒绝该方向的新请求。","quiet"));
         var remote = D("card", D("row",D("iconbox",I(A.Download)),T("我连接其他设备","h2")),
             DeviceField("发送给对方",true,config.ClientSource,id => Update(c => c with { ClientSource = id })),
@@ -93,7 +94,6 @@ public sealed partial class Studio
             OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() ?
                 T("选择独立虚拟设备后，请在系统设置中把指定应用的输出或输入切到对应的 AudioRelaySharp 设备。","quiet") : null,
             OperatingSystem.IsMacOS() ? MacHelp() : null,
-            host.Cable != null ? B("配置 Windows 虚拟音频线",A.ExternalLink,()=> popup = "cable") : null,
             config.Routes.Count > 0 ? B("清除独立路由",A.RotateCcw,Engine.ClearRoutes) : null));
         foreach (var l in Engine.Links) body.Children.Add(Session(l));
     }
@@ -351,9 +351,4 @@ public sealed partial class Studio
             Engine.ForgetAll();
             popup="";
         },"stop"));
-    Node CableSheet() => Sheet("使用虚拟麦克风",
-        T("在电脑的接收设备中选择 CABLE Input，然后在语音应用的麦克风列表中选择 CABLE Output。"),
-        T("VB-CABLE 由 VB-Audio 提供，属于 Donationware，欢迎捐赠支持。专业或机构使用须遵守原厂许可。","quiet"),
-        B("许可与捐赠 · www.vb-cable.com",A.ExternalLink,()=>Run(async()=>{await Platform.Launcher.LaunchUriAsync(new Uri("https://www.vb-cable.com/"));})),
-        B("打开原厂驱动包",A.FolderOpen,()=>host.Cable!(),"main"));
 }

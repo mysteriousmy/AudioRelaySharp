@@ -111,13 +111,13 @@ dotnet workload install wasm-tools
 python scripts/release.py win-x64 --installers
 ```
 
-在 ARM64 主机上使用 `win-arm64`。制作 Setup 需要 [Inno Setup 6.3+](https://jrsoftware.org/isinfo.php)，省略 `--installers` 可只生成 ZIP。安装器默认安装到当前用户目录，提供开始菜单入口和可选的桌面快捷方式。它不安装驱动。两个架构分别使用匹配的 WebRTC 库，使用 `AudioRelaySharp.exe --check-rtc` 可验证本机是否能创建 WebRTC 数据通道。
+在 ARM64 主机上使用 `win-arm64`。制作 Setup 需要 [Inno Setup 6.3+](https://jrsoftware.org/isinfo.php)，省略 `--installers` 可只生成 ZIP。安装器默认安装到当前用户目录，提供开始菜单入口和可选的桌面快捷方式。含原厂包的安装器首次交互安装默认勾选 VB-CABLE，覆盖安装时默认不勾选。无人值守安装跳过驱动。Inno Setup 6.5 及以上在缺少内置中文翻译时使用仓库随附的语言文件。两个架构分别使用匹配的 WebRTC 库，使用 `AudioRelaySharp.exe --check-rtc` 可验证本机是否能创建 WebRTC 数据通道。
 
 Windows 启动时优先尝试 Vulkan，无法初始化时尝试 Direct3D 11。若需排查显示问题，在新的 PowerShell 窗口中运行 `$env:AWAUI_RENDERER = "d3d11"` 后启动程序，可直接使用 Direct3D 11。也可运行 `.\AudioRelaySharp.exe --software` 以软件模式启动。关闭该 PowerShell 窗口后，变量不会影响其他会话。
 
 应用图标由同一份 `assets/relay.svg` 派生。Windows 的 `ApplicationIcon` 使用多尺寸 `relay.ico`，AwAUI 使用嵌入的 `relay-128.png` 创建窗口大小图标。两种资源都由 `scripts/check-release.py` 核对。macOS 采用 `relay.icns`，修改后须重新打包并签名。
 
-若希望纯应用包，追加 `--no-vbcable`。如已有完整原厂 ZIP，可指定 `--vbcable <路径>`。Windows 版的可选 WebRTC 库需要匹配的 Microsoft Visual C++ 运行库，加载失败将协商 WebSocket。
+若希望纯应用包，追加 `--no-vbcable`，此时 Setup 不显示驱动选项，用户仍可在应用内主动下载并安装。如已有完整原厂 ZIP，可指定 `--vbcable <路径>`。运行 `AudioRelaySharp.exe --check-vb-cable` 可校验并试解压随附包，不会提权或安装。更换原厂包时应同步核对 `scripts/release.py`、`scripts/windows.iss` 和 `src/Desktop/Windows/CablePackage.cs` 中的文件名、哈希和安装参数。Windows 版的可选 WebRTC 库需要匹配的 Microsoft Visual C++ 运行库，加载失败将协商 WebSocket。
 
 ### 在 Linux 上交叉发布 Windows 和 Mac
 

@@ -17,7 +17,7 @@ public sealed class StudioHost(RelayEngine engine)
     public RelayEngine Engine => engine;
     public Func<bool, Task>? Web { get; init; }
     public Func<string, Task>? Prepare { get; init; }
-    public Action? Cable { get; init; }
+    public ICableSetup? Cable { get; init; }
     public Action<Window>? MountWindow { get; init; }
     public ICaptionActions? Caption { get; set; }
     public bool MinimizeToBackground { get; set; }
@@ -72,7 +72,7 @@ public sealed partial class Studio(StudioHost host) : Component
         tab = value;
         RefreshDevices();
     }
-    bool mobile, loading;
+    bool mobile, loading, refreshAgain;
     string address = "", draftName = "", currentPopup = "", notice = "";
     IBackButtonService? backButton;
     string popup
@@ -190,7 +190,7 @@ public sealed partial class Studio(StudioHost host) : Component
     }
     void RefreshDevices()
     {
-        if (loading) return;
+        if (loading) { refreshAgain = true; return; }
         loading = true;
         RefreshIps();
         Engine.Radar?.Refresh();
@@ -200,10 +200,22 @@ public sealed partial class Studio(StudioHost host) : Component
             try
             {
                 var list = Engine.Backend.Devices();
-                dispatcher?.Post(() => { devices = list; loading = false; Invalidate(); });
+                dispatcher?.Post(() => Loaded(list, null));
             }
-            catch (Exception e) { dispatcher?.Post(() => { loading = false; Toast(e.Message); }); }
+            catch (Exception e) { dispatcher?.Post(() => Loaded(null, e)); }
         });
+
+        void Loaded(IReadOnlyList<Device>? list, Exception? error)
+        {
+            loading = false;
+            // A scan started before driver setup may no longer describe this machine.
+            if (refreshAgain) { refreshAgain = false; RefreshDevices(); return; }
+            if (list == null) { Toast(error!.Message); return; }
+            devices = list;
+            if (host.Cable != null && C.PendingCable16)
+                Do(() => CableRoute.ApplyPending(Prefs, list));
+            Invalidate();
+        }
     }
     void SetTheme()
     {
@@ -285,9 +297,14 @@ public sealed partial class Studio(StudioHost host) : Component
         var request = Engine.Requests.FirstOrDefault();
         var nav = D("nav", Nav("传输台", A.Activity, 0), Nav("音频路由", A.SlidersHorizontal, 1), Nav("设置", A.Settings, 2));
         var body = D("body");
-        if (Environment.TickCount64 < expires || Engine.Status.Length > 0)
-            body.Children.Add(D("split notice", T(Environment.TickCount64 < expires ? notice : Engine.Status, "grow"),
+        bool notifying = Environment.TickCount64 < expires;
+        var status = notifying ? notice : Engine.Status;
+        if (status.Length > 0)
+        {
+            var action = notifying ? null : CableRecovery(status);
+            body.Children.Add(D("split notice", action == null ? T(status,"grow") : D("stack grow",T(status),action),
                 B("",A.X,() => { Engine.Status = ""; expires = 0; }, "square ghost")));
+        }
         switch (tab)
         {
             case 0:

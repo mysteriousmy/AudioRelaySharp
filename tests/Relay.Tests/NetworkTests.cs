@@ -1,4 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Relay;
 
@@ -10,11 +15,13 @@ public sealed class NetworkTests
     sealed class DeviceSet : IAudioBackend
     {
         public int Opened, Closed;
+        public string? PlaybackError;
         public readonly ConcurrentDictionary<string, AudioRing> Rings = new();
         public IReadOnlyList<Device> Devices() => [];
         public IDisposable Open(bool capture, string id, string peer, AudioRing ring, Action<string> fail)
         {
             Interlocked.Increment(ref Opened);
+            if (!capture && PlaybackError != null) fail(PlaybackError);
             Rings[peer + (capture ? ".in" : ".out")] = ring;
             return new Handle(this);
         }
@@ -50,6 +57,87 @@ public sealed class NetworkTests
     static Target Address(RelayEngine server) => new("127.0.0.1", server.Profile.Read.Port, "server");
     void Until(Func<bool> ok) => Assert.IsTrue(SpinWait.SpinUntil(ok, 5500), string.Join(" / ", messages));
     static DeviceSet Devices(RelayEngine e) => (DeviceSet)e.Backend;
+
+    [TestMethod]
+    public void PlaybackFailureWhileOpeningTheRouteReachesTheHost()
+    {
+        var desktop = Make("desktop", true);
+        var phone = Make("phone");
+        const string error = "CABLE Input · WASAPI Initialize 0x88890008";
+        Devices(desktop).PlaybackError = error;
+        phone.Connect(Address(desktop));
+        Until(() => messages.Any(message => message.Contains(error, StringComparison.Ordinal)));
+        Until(() => desktop.Links.Length == 0);
+    }
+
+    [TestMethod]
+    public async Task BrowserReceivesBusyNoticeWithoutTheWindowsDeviceName()
+    {
+        var desktop = Make("desktop", true);
+        string error = new WasapiError(WasapiError.InUse, "Initialize").Describe("Private audio device", true);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        var token = timeout.Token;
+        using var socket = new TcpListener(IPAddress.Loopback, 0);
+        socket.Start();
+        using var web = new WebAccess(desktop);
+
+        async Task Session(string direction, IPAddress address, bool busy)
+        {
+            Devices(desktop).PlaybackError = busy ? error : null;
+            using var client = new TcpClient();
+            await client.ConnectAsync((IPEndPoint)socket.LocalEndpoint, token);
+            using var server = await socket.AcceptTcpClientAsync(token);
+            using var browser = WebSocket.CreateFromStream(client.GetStream(), false, null, Timeout.InfiniteTimeSpan);
+            using var host = WebSocket.CreateFromStream(server.GetStream(), true, null, Timeout.InfiniteTimeSpan);
+            var context = new DefaultHttpContext { RequestAborted = token };
+            context.Connection.RemoteIpAddress = address;
+            var session = web.Stream(context, host);
+
+            async Task<string> Read()
+            {
+                var bytes = new byte[256];
+                var result = await browser.ReceiveAsync(bytes.AsMemory(), token);
+                Assert.AreEqual(WebSocketMessageType.Text, result.MessageType);
+                return Encoding.UTF8.GetString(bytes, 0, result.Count);
+            }
+            Task Send(string text) => browser.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(text)),
+                WebSocketMessageType.Text, true, token);
+
+            await Send(direction + " 128");
+            StringAssert.StartsWith(await Read(), "code ");
+            Assert.AreEqual("approved", await Read());
+            await Send("ws");
+            Assert.AreEqual("ws", await Read());
+            await Send("ws");
+            Assert.AreEqual("start ws", await Read());
+            if (busy)
+            {
+                Assert.AreEqual("audio-busy", await Read());
+                var close = await browser.ReceiveAsync(new byte[256].AsMemory(), token);
+                Assert.AreEqual(WebSocketMessageType.Close, close.MessageType);
+                Assert.AreEqual(WebSocketCloseStatus.InternalServerError, browser.CloseStatus);
+                Assert.AreEqual("audio-busy", browser.CloseStatusDescription);
+            }
+            await browser.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", token);
+            await session.WaitAsync(token);
+            Assert.AreEqual(0, desktop.Links.Length);
+            Assert.AreEqual(Devices(desktop).Opened, Devices(desktop).Closed);
+        }
+
+        await Session("mic", IPAddress.Loopback, true);
+        Assert.IsTrue(desktop.Status.Contains(error, StringComparison.Ordinal));
+        string notice = desktop.Status;
+        await Session("mic", IPAddress.Parse("127.0.0.2"), false);
+        await Session("listen", IPAddress.Loopback, false);
+        Assert.AreEqual(notice, desktop.Status);
+        await Session("mic", IPAddress.Loopback, false);
+        Assert.AreEqual("", desktop.Status);
+
+        await Session("mic", IPAddress.Loopback, true);
+        desktop.Report("A different error");
+        await Session("mic", IPAddress.Loopback, false);
+        Assert.AreEqual("A different error", desktop.Status);
+    }
 
     [TestMethod]
     public async Task IdleReceiverStopsWithoutWaitingForAnotherPeer()

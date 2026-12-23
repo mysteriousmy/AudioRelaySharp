@@ -3,11 +3,45 @@ using System.Runtime.Versioning;
 
 namespace Relay;
 
+internal sealed class WasapiError(int code, string stage) : IOException($"WASAPI {stage} 0x{code:X8}", code)
+{
+    internal const int InUse = unchecked((int)0x8889000A);
+    internal bool Opening => stage is "Activate" or "Initialize";
+
+    internal string Describe(string device, bool english)
+    {
+        string tip = HResult switch
+        {
+            InUse => english ? "Device busy. Close apps using exclusive audio and reconnect." : "设备正被占用，请关闭独占音频的应用后重连。",
+            unchecked((int)0x88890004) => english ? "Device disconnected. Refresh the device list." : "设备已断开，请刷新设备列表。",
+            unchecked((int)0x88890008) => english ? "Unsupported audio format. Check the Windows device format." : "不支持此音频格式，请检查 Windows 设备格式。",
+            unchecked((int)0x88890010) => english ? "Start the Windows Audio service." : "请启动 Windows 音频服务。",
+            _ => english ? "Check the device and audio permissions." : "请检查音频设备和权限。"
+        };
+        return $"{device} · {Message} · {tip}";
+    }
+
+    // Brief overlap while a previous stream releases the endpoint is recoverable.
+    // Recreate the COM objects on each attempt. Never retry a running stream.
+    internal static void RetryOpen(Action run, Func<int, bool> stopped)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try { run(); return; }
+            catch (WasapiError e) when (e.HResult == InUse && e.Opening && attempt < 3)
+            {
+                if (stopped(80 << attempt)) return;
+            }
+        }
+    }
+}
+
 // Core Audio ABI from mmdeviceapi.h and audioclient.h. Use raw COM pointers on one MTA
 // worker per stream, no runtime COM marshalling or cross-apartment RCWs.
 [SupportedOSPlatform("windows")]
-public sealed unsafe partial class WasapiBackend : IAudioBackend
+public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : IAudioBackend
 {
+    volatile IReadOnlyList<Device> known = [];
     [LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint reserved, uint model);
     [LibraryImport("ole32.dll")] private static partial void CoUninitialize();
     [LibraryImport("ole32.dll")] private static partial int CoCreateInstance(Guid* clsid, nint outer, uint ctx, Guid* iid, nint* result);
@@ -31,9 +65,9 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
     }
     static nint Slot(nint instance, int n) => (*(nint**)instance)[n];
     static void Release(nint p) { if (p != 0) ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(p, 2))(p); }
-    static void Check(int hr)
+    static void Check(int hr, string stage = "Devices")
     {
-        if (hr < 0) throw new IOException($"Windows 音频错误 0x{hr:X8}，请检查设备、独占模式和权限");
+        if (hr < 0) throw new WasapiError(hr, stage);
     }
     static nint Enumerator()
     {
@@ -84,23 +118,28 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
             }
         }
         finally { Release(devices); if (init >= 0) CoUninitialize(); }
+        known = list;
         return list;
     }
 
     public IDisposable Open(bool capture, string id, string peer, AudioRing ring, Action<string> fail)
-        => new StreamWorker(capture, id, ring, fail);
+        => new StreamWorker(capture, id, ring, e =>
+        {
+            var name = known.FirstOrDefault(d => d.Id == id)?.Name ?? (capture ? "IN" : "OUT");
+            fail(e is WasapiError error ? error.Describe(name, english?.Invoke() == true) : e.Message);
+        });
 
     sealed class StreamWorker : IDisposable
     {
         readonly Thread thread;
         readonly EventWaitHandle ready = new(false, EventResetMode.AutoReset);
         volatile bool quit;
-        public StreamWorker(bool capture, string id, AudioRing ring, Action<string> fail)
+        public StreamWorker(bool capture, string id, AudioRing ring, Action<Exception> fail)
         {
             thread = new Thread(() =>
             {
-                try { Run(capture, id, ring); }
-                catch (Exception e) { if (!quit) fail(e.Message); }
+                try { WasapiError.RetryOpen(() => Run(capture, id, ring), ready.WaitOne); }
+                catch (Exception e) { if (!quit) fail(e); }
             }) { Name = "ARS WASAPI", IsBackground = true };
             thread.Start();
         }
@@ -116,12 +155,12 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 if (id.Contains(':'))
                 {
                     fixed (char* ptr = id[(id.IndexOf(':') + 1)..])
-                        Check(((delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)Slot(enumerator, 5))(enumerator, ptr, &endpoint));
+                        Check(((delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)Slot(enumerator, 5))(enumerator, ptr, &endpoint), "GetDevice");
                 }
                 else Check(((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(enumerator, 4))(
-                    enumerator, capture && !loopback ? 1 : 0, 1, &endpoint));
+                    enumerator, capture && !loopback ? 1 : 0, 1, &endpoint), "GetDefaultAudioEndpoint");
                 Guid iid = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
-                Check(((delegate* unmanaged[Stdcall]<nint, Guid*, uint, nint, nint*, int>)Slot(endpoint, 3))(endpoint, &iid, 23, 0, &client));
+                Check(((delegate* unmanaged[Stdcall]<nint, Guid*, uint, nint, nint*, int>)Slot(endpoint, 3))(endpoint, &iid, 23, 0, &client), "Activate");
                 var fmt = new Format { Tag = 1, Channels = 2, Rate = 48000, Bits = 16, Block = 4, BytesPerSecond = 192000 };
                 var initialize = (delegate* unmanaged[Stdcall]<nint, int, uint, long, long, Format*, Guid*, int>)Slot(client, 3);
                 DevicePcm? converter = null;
@@ -130,7 +169,7 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 if (loopback && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 15063))
                 {
                     Format* mix = null;
-                    Check(((delegate* unmanaged[Stdcall]<nint, Format**, int>)Slot(client, 8))(client, &mix));
+                    Check(((delegate* unmanaged[Stdcall]<nint, Format**, int>)Slot(client, 8))(client, &mix), "GetMixFormat");
                     try
                     {
                         bool floating = mix->Tag == 3 || (mix->Tag == 0xfffe && mix->Extra >= 22 &&
@@ -140,7 +179,7 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                         uint mask = mix->Tag == 0xfffe ? *(uint*)((byte*)mix + 20) : 0;
                         converter = new DevicePcm((int)mix->Rate, mix->Channels, mask);
                         fmt = *mix;
-                        Check(initialize(client, 0, 0x00020000, 0, 0, mix, null));
+                        Check(initialize(client, 0, 0x00020000, 0, 0, mix, null), "Initialize");
                     }
                     finally { Marshal.FreeCoTaskMem((nint)mix); }
                 }
@@ -148,17 +187,17 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 {
                     // Shared, event-driven PCM with the audio engine's format converter.
                     uint flags = 0x80000000 | 0x08000000 | 0x00040000 | (loopback ? 0x00020000u : 0u);
-                    Check(initialize(client, 0, flags, 0, 0, &fmt, null));
-                    Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Slot(client, 13))(client, ready.SafeWaitHandle.DangerousGetHandle()));
+                    Check(initialize(client, 0, flags, 0, 0, &fmt, null), "Initialize");
+                    Check(((delegate* unmanaged[Stdcall]<nint, nint, int>)Slot(client, 13))(client, ready.SafeWaitHandle.DangerousGetHandle()), "SetEventHandle");
                 }
                 uint size = 0;
-                Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(client, 4))(client, &size));
+                Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(client, 4))(client, &size), "GetBufferSize");
                 iid = capture ? new("C8ADBD64-E71E-48a0-A4DE-185C395CD317") : new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
-                Check(((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)Slot(client, 14))(client, &iid, &stream));
+                Check(((delegate* unmanaged[Stdcall]<nint, Guid*, nint*, int>)Slot(client, 14))(client, &iid, &stream), "GetService");
                 uint task = 0;
                 mmcss = AvSetMmThreadCharacteristicsW("Audio", &task);
                 if (!capture) Render(stream, ring, size);
-                Check(((delegate* unmanaged[Stdcall]<nint, int>)Slot(client, 10))(client));
+                Check(((delegate* unmanaged[Stdcall]<nint, int>)Slot(client, 10))(client), "Start");
                 started = true;
                 while (!quit)
                 {
@@ -168,7 +207,7 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                     else
                     {
                         uint padding = 0;
-                        Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(client, 6))(client, &padding));
+                        Check(((delegate* unmanaged[Stdcall]<nint, uint*, int>)Slot(client, 6))(client, &padding), "GetCurrentPadding");
                         if (padding < size) Render(stream, ring, size - padding);
                     }
                 }
@@ -191,7 +230,7 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                 short* data = null;
                 int result = ((delegate* unmanaged[Stdcall]<nint, short**, uint*, uint*, ulong*, ulong*, int>)Slot(stream, 3))(
                     stream, &data, &frames, &flags, null, null);
-                Check(result);
+                Check(result, "GetBuffer");
                 if (frames == 0) return;
                 try
                 {
@@ -204,16 +243,16 @@ public sealed unsafe partial class WasapiBackend : IAudioBackend
                     else if ((flags & 2) == 0 && data != null) ring.Write(new ReadOnlySpan<short>(data, count));
                     else for (int n = count; n > 0; n -= silence.Length) ring.Write(silence[..Math.Min(n, silence.Length)]);
                 }
-                finally { Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(stream, 4))(stream, frames)); }
+                finally { Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)Slot(stream, 4))(stream, frames), "ReleaseBuffer"); }
             }
         }
         static void Render(nint stream, AudioRing ring, uint frames)
         {
             short* data = null;
-            Check(((delegate* unmanaged[Stdcall]<nint, uint, short**, int>)Slot(stream, 3))(stream, frames, &data));
+            Check(((delegate* unmanaged[Stdcall]<nint, uint, short**, int>)Slot(stream, 3))(stream, frames, &data), "GetBuffer");
             int count = checked((int)frames * 2);
             ring.ReadPlayback(new Span<short>(data, count));
-            Check(((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Slot(stream, 4))(stream, frames, 0));
+            Check(((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Slot(stream, 4))(stream, frames, 0), "ReleaseBuffer");
         }
         public void Dispose() { quit = true; ready.Set(); thread.Join(); ready.Dispose(); }
     }

@@ -111,6 +111,32 @@ test('WasmOpusPreservesThePacketClockAndDecodesEveryBitrate', () => {
     }
 });
 
+test('BusyHostStopsTheMicrophoneAndKeepsItsMessageAfterDisconnect', async () => {
+    let worker, stopped = 0;
+    const world = {
+        addEventListener(){}, clearInterval(){}, setTimeout(){},
+        AudioContext: class {
+            sampleRate = 48000;
+            audioWorklet = { async addModule(){} };
+            resume(){} async close(){}
+            createGain(){ return {gain:{}}; }
+        },
+        AudioWorkletNode: class { port = {postMessage(){}}; disconnect(){} },
+        MessageChannel: class {},
+        Worker: class { constructor(){ worker=this; } postMessage(){} },
+        navigator:{mediaDevices:{async getUserMedia(){
+            const track = {stop(){stopped++;}};
+            return {getAudioTracks:()=>[track], getTracks:()=>[track]};
+        }}}
+    };
+    runInNewContext(source('audio.js').replaceAll('export ',''), world);
+    await world.connect('mic',1536);
+    worker.onmessage({data:{message:'audio-busy'}});
+    worker.onmessage({data:{closed:true}});
+    assert.match(world.state(), /^failed\|共享端的音频设备正被占用/);
+    assert.equal(stopped,1);
+});
+
 test('WebPreferencesSurviveReconnectAndHandleMissingStorage', () => {
     const saved = new Map();
     const read = (denied=false) => {

@@ -72,7 +72,9 @@ The **x64** installer and ZIP target **Windows 7 SP1** and newer. Windows 7 comp
 
 On Windows 7, pairing keys live in the current Windows account. When moving to another account or computer, let the app create a fresh profile and pair your devices again. Copying `identity.cng` alone cannot transfer the private key. If the graphics driver cannot start the UI, try `AudioRelaySharp.exe --software`.
 
-Windows uses WASAPI loopback for desktop playback. No virtual driver is needed for listening. The optional VB-CABLE ZIP stays unopened until you choose to install it. The Setup program installs the app only. Check the driver’s system requirements separately. The EXE and installer are unsigned. Verify the release checksums before running them. The optional WebRTC library may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The web player can also use secure WebSockets.
+Windows uses WASAPI loopback for desktop playback. If you only want to listen, clear **Install VB-CABLE**. The first interactive install selects this optional driver by default. Windows may ask for administrator approval and a restart. You can also install it later under **Routing → When others connect → Set up VB-CABLE as a microphone**.
+
+The EXE and installer are unsigned. Verify the release checksums before running them. The optional WebRTC library may need the [Microsoft Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). The web player can also use secure WebSockets.
 
 ### Linux
 
@@ -140,10 +142,10 @@ On the computer, choose a **Receive on** device under **When others connect**, t
 | Computer | Receive phone audio on | Select as the meeting microphone |
 | --- | --- | --- |
 | Linux | **Virtual mic per device** | The AudioRelaySharp input for your phone. On PulseAudio, select the input without the `_bus` suffix. |
-| Windows | The playback side of a virtual cable, e.g. **CABLE Input** | **CABLE Output** |
+| Windows | **CABLE In 16 Ch** on the computer | **CABLE Output** |
 | macOS | An installed virtual device such as [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) | The same virtual device |
 
-Windows users can use an existing cable or follow the [VB-CABLE guide](docs/VB-CABLE.md). To stop recording, disconnect the stream or stop sharing from the Android notification.
+On Windows, setup refreshes the device list and selects **CABLE In 16 Ch** for incoming connections when available. Older drivers may expose only **CABLE Input**. In that case your route stays unchanged. See the [VB-CABLE guide](docs/VB-CABLE.md) for existing cables and device conflicts. To stop recording, disconnect the stream or stop sharing from the Android notification.
 
 ### Send different apps to different devices
 

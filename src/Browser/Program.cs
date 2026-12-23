@@ -46,7 +46,7 @@ public sealed class WebPlayer : Component
     PlaybackBuffer buffer;
     EncodingMode quality = AudioQuality.Default;
     int bufferDraft;
-    int columns;
+    int columns, errorView;
     int PaletteColumns => ThemePicker.Columns(Root?.ViewportSize.Width ?? 0);
     string popup = "";
 
@@ -66,6 +66,7 @@ public sealed class WebPlayer : Component
             motion.SlowTick();
             string next = WebAudio.State();
             if (next == status && (popup != "appearance" || columns == PaletteColumns)) return;
+            if (next != status && next.StartsWith("failed|", StringComparison.Ordinal)) errorView++;
             status = next;
             Invalidate();
         },null,100,100);
@@ -198,6 +199,9 @@ public sealed class WebPlayer : Component
         var top = D("top",D("brand",D("brandbadge",StudioArt.Mark(theme)),T("AudioRelaySharp","wordmark")),
             D("row web-tools", colors, B(english?"中文":"EN","btn small",()=>english=!english)));
         var stage = D("stage",body);
+        // On short screens the connect button can be a full scroll away from the
+        // failure message. Reveal it once, then leave scrolling to the user.
+        stage.Key = errorView;
         if (popup != "")
         {
             motion.Begin(reduceMotion, theme, dark);

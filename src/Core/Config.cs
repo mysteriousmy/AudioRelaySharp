@@ -46,6 +46,8 @@ public sealed record Config
     public bool English { get; init; }
     public string HostSource { get; init; } = OperatingSystem.IsAndroid() ? "off" : "monitor";
     public string HostSink { get; init; } = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() ? "virtual" : "off";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PendingCable16 { get; init; }
     public string ClientSource { get; init; } = "off";
     public string ClientSink { get; init; } = "default";
     public EncodingMode Codec { get; init; } = AudioQuality.Default;

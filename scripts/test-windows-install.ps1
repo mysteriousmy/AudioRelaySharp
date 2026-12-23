@@ -23,6 +23,9 @@ function Invoke-CheckedProgram([string]$File, [string]$Arguments) {
 $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 try {
     Invoke-CheckedProgram $setup.FullName "$quiet /DIR=""$install"" /LOG=""$work\setup.log"""
+    if (Select-String -LiteralPath "$work\setup.log" -SimpleMatch 'VB-CABLE setup result' -Quiet) {
+        throw 'Silent installation attempted to install a driver'
+    }
     $uninstall = Join-Path $install 'unins000.exe'
     if (-not (Test-Path $uninstall)) { throw "Missing uninstaller" }
     foreach ($file in Get-ChildItem -Recurse -File $expected) {
@@ -41,6 +44,10 @@ try {
     $pattern = if ($zip.BaseName.EndsWith('-compatible')) { 'Compatible.*NativeAOT 10\.' } else { 'NativeAOT 11\.' }
     if ($version.ExitCode -ne 0 -or $info -notmatch $pattern) { throw "Unexpected desktop edition: $info" }
     Write-Host $info
+    if (Test-Path -LiteralPath (Join-Path $install 'VBCABLE_Driver_Pack46.zip')) {
+        # Verify the NativeAOT ZIP reader, runtime digest and setup file without requesting elevation.
+        Invoke-CheckedProgram $program '--check-vb-cable'
+    }
     Invoke-CheckedProgram $program '--check-local'
     Invoke-CheckedProgram $program '--check-rtc'
     Write-Host 'Verified installed files, native audio loopback and WebRTC configuration.'

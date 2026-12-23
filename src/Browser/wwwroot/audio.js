@@ -67,6 +67,7 @@ async function signal(s, message) {
     if (message.startsWith('code ')) { status='code|'+message.slice(5); return; }
     if (message === 'denied') { stop('对方未同意连接。'); return; }
     if (message === 'disabled') { stop('共享端未开启对应的音频方向，请检查路由。'); return; }
+    if (message === 'audio-busy') { stop('共享端的音频设备正被占用。请在电脑上关闭独占音频的应用或更换设备后重连。'); return; }
     if (message === 'approved') {
         status='working';
         const local = await offer(s);

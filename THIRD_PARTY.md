@@ -35,6 +35,8 @@ The Windows x64 release links the unmodified YY-Thunks and VC-LTL components fro
 
 The universal macOS package includes the browser player and uses the WSS fallback without a bundled WebRTC library.
 
+The Windows installer includes [Simplified Chinese messages for Inno Setup](https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/tree/1ff90acc4ed4aee82b1cda43253243deee3daed4) under the [MIT license](licenses/Inno-Chinese.txt).
+
 ## Optional Windows driver
 
 VB-CABLE is donationware by VB-Audio at [www.vb-cable.com](https://www.vb-cable.com/). All contributions are welcome. Please [donate or purchase a license](https://vb-audio.com/Services/licensing.htm) if it is useful. The default Windows archive includes an unchanged copy of the basic package under [VB-Audio's distribution conditions](https://vb-audio.com/Services/licensing.htm). Professional deployments can require additional licenses. See [the driver guide](docs/VB-CABLE.md). No driver is included in the source, Linux, Android or Web archives.

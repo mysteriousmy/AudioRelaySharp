@@ -24,6 +24,8 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
         public Task StopAsync(CancellationToken token) => Task.CompletedTask;
     }
 
+    sealed record BusyNotice(string Address, string Mode, string Message);
+    BusyNotice? lastBusy;
     readonly SemaphoreSlim mutex = new(1);
     WebApplication? app;
     readonly string folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
@@ -112,13 +114,14 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
         await res.SendFileAsync(path, context.RequestAborted);
     }
 
-    async Task Stream(HttpContext context, WebSocket ws)
+    internal async Task Stream(HttpContext context, WebSocket ws)
     {
         var ip = context.Connection.RemoteIpAddress!.ToString();
         var link = engine.AddBrowser(ip + ":" + context.Connection.RemotePort);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(link.Token, context.RequestAborted);
         var token = cancel.Token;
         var payload = new byte[16384];
+        string? busyMode = null;
         try
         {
             cancel.CancelAfter(12000);
@@ -212,9 +215,27 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                 if (direct) rtc.Send(message);
                 else Queue(message);
             }
+            // Cancelling an outstanding ReceiveAsync aborts the socket. Let its single
+            // writer deliver the reason before closing, even for a WebRTC session.
+            const string busy = "audio-busy";
+            void AudioFailed(string message)
+            {
+                if (!message.Contains("0x8889000A", StringComparison.Ordinal)) { link.Fail(message); return; }
+                link.Error = message;
+                busyMode = mode;
+                cancel.CancelAfter(700);
+                outbound.Writer.TryComplete();
+            }
             await Text(direct ? "start rtc" : "start ws");
-            using var pump = new MediaPump(engine.Devices,route,"Web " + ip + " " + code,stats,Send,link.Fail);
+            using var pump = new MediaPump(engine.Devices,route,"Web " + ip + " " + code,stats,Send,AudioFailed);
             engine.RefreshBuffer(link);
+            // A retry can negotiate a different transport. Retire only this peer's
+            // previous notice, never a newer message from another session.
+            if (Volatile.Read(ref lastBusy) is { } previous && previous.Address == ip && previous.Mode == mode)
+            {
+                Interlocked.CompareExchange(ref engine.Status, "", previous.Message);
+                Interlocked.CompareExchange(ref lastBusy, null, previous);
+            }
             async Task Writer()
             {
                 try
@@ -228,6 +249,12 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                                 await ws.SendAsync(block.AsMemory(), WebSocketMessageType.Binary, true, token);
                         }
                         finally { ArrayPool<byte>.Shared.Return(block.Array!,clearArray:true); }
+                    }
+                    if (busyMode != null && !token.IsCancellationRequested)
+                    {
+                        // Keep device names and native error details on the host.
+                        await Text(busy);
+                        await ws.CloseOutputAsync(WebSocketCloseStatus.InternalServerError, busy, token);
                     }
                 }
                 catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or ObjectDisposedException)
@@ -268,7 +295,8 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                 try { await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,"closed",t.Token); }
                 catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
             }
-            engine.Remove(link);
+            if (engine.Remove(link) is { } message && busyMode != null)
+                Volatile.Write(ref lastBusy, new(ip, busyMode, message));
         }
     }
     public void Dispose() => Set(false).GetAwaiter().GetResult();

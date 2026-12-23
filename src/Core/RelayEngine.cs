@@ -296,10 +296,13 @@ public sealed class RelayEngine : IDisposable
         return link;
     }
 
-    public void Remove(Link link)
+    public string? Remove(Link link)
     {
         links.TryRemove(new KeyValuePair<string, Link>(link.Key, link));
-        if (link.Error.Length > 0) Report(link.Name + " · " + link.Error);
+        if (link.Error.Length == 0) return null;
+        string message = link.Name + " · " + link.Error;
+        Report(message);
+        return message;
     }
 
     async Task Run(TcpClient tcp, Link link, Target? target, Route? desired = null)
@@ -470,12 +473,13 @@ public sealed class RelayEngine : IDisposable
             if (!direct) media.TryRemove(accepted.Session, out _);
             meter.Transport = direct ? "UDP" : "TCP";
             var control = new Control(link, tls, direct ? transport : null);
+            // A device can report failure synchronously from Open or on its audio thread.
+            link.Error = "";
             using var pump = new MediaPump(Devices, local, link.Name + " · " + fingerprint[..4], meter,
                 direct ? transport.Send : control.Send, link.Fail);
             RefreshBuffer(link);
             link.Connected = true;
             link.Phase = "已连接 · " + meter.Transport;
-            link.Error = "";
             await control.Run();
         }
         finally { link.Connected = false; media.TryRemove(accepted.Session, out _); }

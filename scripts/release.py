@@ -39,7 +39,7 @@ SOURCE_FILES = ("LICENSE", ".gitignore", ".gitattributes", "README.md", "README.
 SOURCE_DIRS = (".github", "assets", "docs", "licenses", "scripts", "src", "tests")
 SOURCE_SUFFIXES = {".cs", ".csproj", ".ico", ".icns", ".svg", ".png", ".otf", ".md", ".txt",
                    ".sh", ".py", ".xml", ".css", ".html", ".js", ".mjs", ".desktop", ".wasm", ".c",
-                   ".iss", ".ps1", ".yml", ".yaml"}
+                   ".iss", ".isl", ".ps1", ".yml", ".yaml"}
 SKIP_DIRS = {"bin", "obj", "TestResults", "__pycache__", ".git", ".vs", ".idea", "node_modules"}
 
 
@@ -229,7 +229,7 @@ def main():
     parser.add_argument("--apk-dir", type=Path, help="Directory with one dual-ABI *-Signed.apk")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--vbcable", type=Path, help="Original VB-CABLE ZIP (otherwise fetched for Windows)")
-    group.add_argument("--no-vbcable", action="store_true", help="Omit VB-CABLE, use the vendor link")
+    group.add_argument("--no-vbcable", action="store_true", help="Omit the bundled VB-CABLE ZIP and setup task (in-app download remains optional)")
     opts = parser.parse_args()
     out = opts.output.resolve()
     out.mkdir(parents=True, exist_ok=True)

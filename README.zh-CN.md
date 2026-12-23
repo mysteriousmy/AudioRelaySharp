@@ -46,7 +46,7 @@
 
 | 平台 | 使用方式 |
 | --- | --- |
-| Windows 安装版 | 按架构选择 `win-x64-setup.exe` 或 `win-arm64-setup.exe`，安装到当前用户目录后从开始菜单启动。安装器不会自动安装驱动。 |
+| Windows 安装版 | 按架构选择 `win-x64-setup.exe` 或 `win-arm64-setup.exe`，安装到当前用户目录后从开始菜单启动。首次交互安装默认勾选 VB-CABLE，仅收听电脑声音时可取消勾选。 |
 | Windows 便携版 | 解压 `win-x64.zip` 或 `win-arm64.zip`，打开 `AudioRelaySharp.exe`。请保留旁边的 `Web` 文件夹和 `datachannel.dll`。 |
 | Debian、Ubuntu | 选择 `linux-x64.deb` 或 `linux-arm64.deb`。用 APT 安装后从应用菜单启动，或执行 `audiorelaysharp`。 |
 | Arch Linux 及衍生版 | 从 Releases 下载文件名以 `x86_64.pkg.tar.zst` 或 `aarch64.pkg.tar.zst` 结尾的包，按[安装指南](docs/aur.md#arch-linux-安装)用 pacman 安装。 |
@@ -118,7 +118,7 @@ Windows 把最小化、最大化或还原、关闭放在应用顶栏右侧。拖
 在电脑「音频路由 → 其他设备连接我」中按下面的平台说明选择接收设备，回到「传输台」开启共享。手机主动连接电脑，将「发送给对方」设为「默认麦克风」。
 
 - **Linux** 在电脑「其他设备连接我」的接收端选择「独立虚拟麦克风」。手机连接时发送端选择默认麦克风。连接后在会议软件中选对应手机的 AudioRelaySharp 录音设备，断开后自动移除。在 PulseAudio 下请选择名称不含 `_bus` 的输入设备。
-- **Windows** 在电脑接收端选择虚拟线的播放端，如 **CABLE Input**。在会议软件中选配对的录音端，如 **CABLE Output**。可用现有虚拟线或按[VB-CABLE 指南](docs/VB-CABLE.md)安装。
+- **Windows** 在安装器中勾选 VB-CABLE，或打开「音频路由 → 其他设备连接我 → 配置 VB-CABLE 虚拟麦克风」。按 Windows 提示授权后，应用会刷新设备列表并将接收端切到 **CABLE In 16 Ch**。会议软件的麦克风选 **CABLE Output**。只有普通输入时保留原路由。设备占用、需要重启等情况见 [VB-CABLE 指南](docs/VB-CABLE.md)。
 - **macOS** 接收端选择已安装的 BlackHole 2ch 等虚拟设备，在会议软件中将同一设备选为麦克风。普通扬声器保持为系统输出。仅分享 Mac 系统声音时无需安装驱动。
 - **双向对讲** 在两台设备同时保留发送和接收，建议戴耳机。Android 的设置可以启用设备提供的回声消除、降噪和音频焦点。
 - **只用麦克风** 在手机连接对话框中关闭接收。传输中可单独静音、调节发送增益或暂停所有音频。暂停保持连接和音频设备，若要释放录音权限占用请断开，或在 Android 通知栏点「停止全部」。

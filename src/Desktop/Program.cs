@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AwAUI;
 using AwAUI.Desktop;
 using AwAUI.Graphics;
@@ -11,7 +10,7 @@ using PlatformRenderer = AwAUI.Rhi.D3D11.D3D11Renderer;
 using PlatformRenderer = AwAUI.Rhi.Gles.GlesRenderer;
 #endif
 
-static IAudioBackend CreateBackend()
+static IAudioBackend CreateBackend(Func<bool>? english = null)
 {
 #if MACOS_DESKTOP
     if (OperatingSystem.IsMacOSVersionAtLeast(15)) return new CoreAudioBackend();
@@ -19,7 +18,7 @@ static IAudioBackend CreateBackend()
 #elif LINUX_DESKTOP
     return LinuxAudio.Create();
 #else
-    if (OperatingSystem.IsWindows()) return new WasapiBackend();
+    if (OperatingSystem.IsWindows()) return new WasapiBackend(english);
     throw new PlatformNotSupportedException("WASAPI requires Windows.");
 #endif
 }
@@ -104,11 +103,30 @@ if (args.FirstOrDefault() == "--devices")
 
 string home = Environment.GetEnvironmentVariable("ARS_PROFILE") ??
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "AudioRelaySharp");
+#if WIN32_DESKTOP
+if (args.FirstOrDefault() is "--install-vb-cable" or "--check-vb-cable")
+{
+    try
+    {
+        if (args[0] == "--check-vb-cable")
+            return CablePackage.RunAsync(_ => { }, download: false, verifyOnly: true).GetAwaiter().GetResult();
+        Directory.CreateDirectory(home);
+        using var claim = TryClaim(home);
+        if (claim == null) return (int)CableStatus.Busy;
+        var settings = new Profile(home);
+        using var certificate = settings.Certificate;
+        var setup = CableInstaller.Create(settings, CreateBackend(), allowDownload: false);
+        var result = setup.InstallAsync(_ => { }).GetAwaiter().GetResult();
+        return (int)result.Status;
+    }
+    catch (Exception e) { Console.Error.WriteLine(e.Message); return (int)CableStatus.Failed; }
+}
+#endif
 Directory.CreateDirectory(home);
 using var instance = TryClaim(home);
 if (instance == null) return 0;
 var profile = new Profile(home);
-using var engine = new RelayEngine(profile, CreateBackend());
+using var engine = new RelayEngine(profile, CreateBackend(() => profile.Read.English));
 using var web = new WebAccess(engine);
 TrayIcon? tray = null;
 bool exiting = false;
@@ -119,17 +137,23 @@ host = new StudioHost(engine)
 #if MACOS_DESKTOP
     Prepare = MacPermissions.Prepare,
 #endif
-    Cable = OperatingSystem.IsWindows() ? () =>
-    {
-        string zip = Path.Combine(AppContext.BaseDirectory, "VBCABLE_Driver_Pack46.zip");
-        Process.Start(new ProcessStartInfo(File.Exists(zip) ? zip : "https://vb-audio.com/Cable/") { UseShellExecute = true });
-    } : null
+#if WIN32_DESKTOP
+    Cable = CableInstaller.Create(profile, engine.Backend, allowDownload: true),
+#endif
 };
 try
 {
     if (OperatingSystem.IsWindows()) WasapiBackend.timeBeginPeriod(1);
     try
     {
+#if WIN32_DESKTOP
+        // Complete a pending driver install before an auto-started host can accept requests.
+        if (profile.Read.PendingCable16)
+        {
+            try { CableRoute.ApplyPending(profile, engine.Backend.Devices()); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { engine.Report(e.Message); }
+        }
+#endif
         engine.Start();
         if (profile.Read.Web && engine.Hosting) web.Set(true).GetAwaiter().GetResult();
     }
