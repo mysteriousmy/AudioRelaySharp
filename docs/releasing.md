@@ -73,5 +73,5 @@ If a runner or dependency download fails, inspect the failed step. Rerun failed 
 
 1. **试构建** 在 GitHub 的「Actions → Release → Run workflow」中选择 `main`。成功后下载 `verified-packages`，里面有 29 个包和校验清单，含 Windows 和 Linux 的常规版及 Compatible 兼容版。分支构建使用临时 Android 证书，不会发布，也无法读取正式密钥。
 2. **正式发布** 更新 `Directory.Build.props` 的版本与 `scripts/release-notes.md`，合并到主分支。确认同一提交的试构建通过后，运行上面的 `git tag` 与 `git push` 命令。标签必须与版本完全一致，包括前缀 `v`。正式标签也可以手动运行发布工作流。
-3. **签名和校验** Android 签名只在受限环境运行。发布任务会先建立草稿，检查服务端的每个文件摘要及标签指向，全部一致才公开。GitHub 额外生成的两份源码下载不计入 18 个附件。正式发布后会调用 [AUR 工作流](aur.md#维护者操作)，启用后自动提交打包文件。
+3. **签名和校验** Android 签名只在受限环境运行。发布任务会先建立草稿，检查服务端的每个文件摘要及标签指向，全部一致才公开。30 个附件包括 29 个包和一份校验清单，另有 GitHub 自动生成的两份源码下载。正式发布后会调用 [AUR 工作流](aur.md#维护者操作)，启用后自动提交打包文件。
 4. **更新和重试** 不要替换已经公开的版本。临时故障可以对原工作流重试。正式签名密钥不能随意重新生成，否则 Android 用户无法覆盖升级。请将密钥与密码妥善离线备份。
