@@ -2,11 +2,11 @@
 
 - Windows Setup can now install **VB-CABLE**. You can also install it in **Routing** without unpacking a ZIP. When the driver is ready, AudioRelaySharp selects **CABLE In 16 Ch** for incoming streams if available. Pick **CABLE Output** as the microphone in your calling app. [Setup guide](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.2/docs/VB-CABLE.md)
 - If Windows briefly holds an audio device during reconnection, AudioRelaySharp retries opening it. When it stays busy, the browser reports the problem and the PC shows the device and error code.
-- Updated to **AwAUI 0.3.8** and **AwA.Arc 0.3.4**. Windows Vulkan presentation and X11 maximization now use the upstream fixes.
+- Updated to **AwAUI 0.3.10** and **AwA.Arc 0.3.4**. AwAUI now handles Vulkan presentation on Windows and maximization on X11. Linux keeps native Wayland even when the compositor cannot draw title bars.
 
 - Windows 安装器和「音频路由」都能直接安装 **VB-CABLE**，无需手动解压。安装后检测到 **CABLE In 16 Ch** 时，应用会将其设为默认接收设备。会议软件里的麦克风请选择 **CABLE Output**。[安装说明](https://github.com/mysteriousmy/AudioRelaySharp/blob/v0.3.2/docs/VB-CABLE.md)
 - 重连时，如果 Windows 音频设备短暂被占用，应用会自动重试。若设备仍被占用，浏览器会提示原因，电脑端会显示设备名和错误码。
-- 升级至 **AwAUI 0.3.8** 和 **AwA.Arc 0.3.4**。Windows Vulkan 窗口绘制和 X11 最大化已采用上游修复。
+- 升级至 **AwAUI 0.3.10** 和 **AwA.Arc 0.3.4**。Windows Vulkan 窗口绘制和 X11 最大化已采用上游修复。Linux 使用框架的新选项，即使桌面不提供系统标题栏也能优先使用原生 Wayland。
 
 ### Downloads · 下载
 

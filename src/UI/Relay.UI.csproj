@@ -4,6 +4,8 @@
     <ProjectReference Include="../Core/Relay.Core.csproj"/>
     <PackageReference Include="AwAUI" Version="$(AwVersion)"/>
     <PackageReference Include="AwAUI.Arc.Core" Version="0.3.4" />
+    <!-- Arc also brings in Localization.Json and its Localization dependency. -->
+    <PackageReference Include="AwAUI.Localization.Json" Version="$(AwVersion)" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
   </ItemGroup>
 </Project>

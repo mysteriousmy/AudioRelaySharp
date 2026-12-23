@@ -13,7 +13,7 @@ dotnet run --project src/Desktop
 
 开发运行使用常规 .NET 构建。发布脚本对 Windows、Linux、macOS、Android 使用项目中启用的 `PublishAot`，Web 使用 `RunAOTCompilation`。所有版本都不要求终端用户另装 .NET。不要把浏览器的 WebAssembly AOT 与原生平台的 NativeAOT 混为同一工具链。[.NET WebAssembly 构建工具](https://learn.microsoft.com/aspnet/core/blazor/webassembly-build-tools-and-aot)和 [Native AOT 部署](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)分别介绍两者。
 
-依赖版本固定在各项目和 `Directory.Build.props`。当前使用已发布的 AwAUI 0.3.8，配合 Arc.Core 0.3.4。未引入本地未发布 PR 快照。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
+依赖版本固定在各项目和 `Directory.Build.props`。当前使用已发布的 AwAUI 0.3.10，配合 Arc.Core 0.3.4。未引入本地未发布 PR 快照。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
 
 ## 生成可分发包
 
@@ -73,10 +73,13 @@ AWAUI_RENDERER=gles ./AudioRelaySharp
 
 可选的窗口回归测试会在独立的网络、D-Bus 和 Xvfb 会话中操作窗口。需要支持用户命名空间的 Linux、util-linux、iproute2、Python 3 和带 XCB 的 Pillow、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool` 和 `xprop`。按需安装 Xfwm4、labwc 或 niri，分别运行对应测试。Wayland 测试在虚拟显示器内启动合成器，应用直接连接其 Wayland 套接字。
 
+另装带 kiosk shell 的 Weston 可测试缺少服务端窗口装饰的桌面。此时 X11 和 Wayland 同时可用，测试会检查自动选择、两种显式指定的后端，以及 Wayland 连接失败时的 X11 回退。
+
 ```sh
 python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp X11
 python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp Wayland
 python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp niri
+python3 tests/Linux/titlebar.py artifacts/native-linux/AudioRelaySharp weston
 ```
 
 从 0.3.0 起，发布 `linux-x64` 和 `linux-arm64` 时由 AotAnywhere 1.2.1 调用 Zig，使用 `x86_64-linux-gnu.2.27` 和 `aarch64-linux-gnu.2.27`。这两个目标的最低 glibc 为 2.27，运行时还需要 OpenSSL 和 ICU。构建主机仍须能运行所选版本的 SDK。打包检查使用 binutils 的 `readelf -WV` 检查 ELF 实际导入的版本。

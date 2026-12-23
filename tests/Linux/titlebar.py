@@ -142,9 +142,42 @@ def exercise(app, backend):
     print(backend, "minimize, reactivate and close at 390 × 520")
 
 
+def check_backend(executable, display, override, expected):
+    # Weston exposes xdg-shell without a server-side title bar. Xvfb also
+    # provides DISPLAY, so a client that forgets to opt in falls back to X11.
+    env = dict(os.environ, WAYLAND_DISPLAY=display, WAYLAND_DEBUG="client", XDG_SESSION_TYPE="wayland")
+    if override:
+        env["AWAUI_LINUX_BACKEND"] = override
+    host = Path("host.log")
+    host.write_text("")
+    with open("client.log", "w") as output, sp.Popen(
+        [executable, "--software"], env=env, stdout=output, stderr=output
+    ) as app:
+        try:
+            wait_for(lambda: "renderer: " in host.read_text(), "renderer selection", 15)
+            assert "backend: " + expected in host.read_text(), host.read_text()
+            if expected == "Wayland":
+                def protocol():
+                    return Path("client.log").read_text(errors="replace")
+
+                wait_for(lambda: ".attach(" in protocol(), "Wayland frame")
+                assert 'set_app_id("AudioRelaySharp")' in protocol()
+                assert "zxdg_decoration_manager_v1" not in protocol()
+            else:
+                sp.run(["xdotool", "search", "--sync", "--onlyvisible", "--pid", str(app.pid),
+                        "--name", "^AudioRelaySharp$"], check=True, timeout=5, stdout=sp.DEVNULL)
+            print("Weston", display, override or "auto", "selected", expected)
+        finally:
+            if app.poll() is None:
+                app.terminate()
+
+
 def session(executable, backend):
     if backend == "X11":
         wm = ["xfwm4", "--compositor=off"]
+    elif backend == "weston":
+        wm = ["weston", "--no-config", "--backend=headless", "--renderer=pixman", "--shell=kiosk",
+              "--socket=wayland-test", "--idle-time=0"]
     elif backend == "niri":
         Path("test.kdl").write_text("""
 animations { off; }
@@ -173,6 +206,12 @@ window-rule { open-floating true; }
             else:
                 socket = wait_for(lambda: next((p for p in Path.cwd().glob("wayland-*") if p.is_socket()), None),
                                   "Wayland socket")
+                if backend == "weston":
+                    check_backend(executable, socket.name, None, "Wayland")
+                    check_backend(executable, socket.name, "x11", "X11")
+                    check_backend(executable, socket.name, "wayland", "Wayland")
+                    check_backend(executable, "wayland-missing", None, "X11")
+                    return
                 if backend == "niri":
                     ipc = wait_for(lambda: next(Path.cwd().glob("niri.*.sock"), None), "private niri socket")
                     os.environ.update(NIRI_SOCKET=str(ipc), XDG_CURRENT_DESKTOP="niri")
@@ -210,7 +249,7 @@ def isolated(executable, backend):
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[3] == "--private" and os.environ.get("ARS_PROFILE") == os.getcwd() + "/profile":
         session(sys.argv[1], sys.argv[2])
-    elif len(sys.argv) == 3 and sys.argv[2] in ("X11", "Wayland", "niri"):
+    elif len(sys.argv) == 3 and sys.argv[2] in ("X11", "Wayland", "niri", "weston"):
         isolated(sys.argv[1], sys.argv[2])
     else:
-        sys.exit("Usage: python3 tests/Linux/titlebar.py /path/to/AudioRelaySharp X11|Wayland|niri")
+        sys.exit("Usage: python3 tests/Linux/titlebar.py /path/to/AudioRelaySharp X11|Wayland|niri|weston")

@@ -1,29 +1,10 @@
-using AwAUI.Desktop;
 using AwAUI.Platform;
 using AwAUI.UI;
-using AwAUI.Wayland;
-using AwAUI.X11;
 
 namespace Relay;
 
 internal static class LinuxDesktop
 {
-    public static PlatformBackend SelectPlatform()
-    {
-        // AwAUI 0.3 normally switches to XWayland if the compositor cannot draw
-        // title bars. Our client draws its own. Keep both explicit overrides.
-        string? requested = Environment.GetEnvironmentVariable("AWAUI_LINUX_BACKEND");
-        if (string.Equals(requested, "x11", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(requested, "wayland", StringComparison.OrdinalIgnoreCase) ||
-            !WaylandPlatform.IsAvailable())
-            return DesktopPlatform.Create();
-        try { return new WaylandPlatform(); }
-        catch (PlatformNotSupportedException) when (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
-        {
-            return new X11Platform();
-        }
-    }
-
     public static void Mount(StudioHost host, Window window, string lockPath)
     {
         var handle = window.TryGetPlatformHandle();

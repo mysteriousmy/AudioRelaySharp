@@ -166,16 +166,12 @@ try
     // Let AwAUI's AppKit host choose Metal or the requested software backend.
     return AwAppBuilder.Create().ConfigureFonts(StudioApp.RegisterFallback).RunApplication(new StudioApp(host), args);
 #else
-#if LINUX_DESKTOP
-    var platform = LinuxDesktop.SelectPlatform();
-    using var platformLifetime = platform as IDisposable;
-#endif
     using var renderer = VulkanFirstRenderer.Create(static () => PlatformRenderer.CreateDeferred(),
         !DesktopPlatform.IsGpuRendererEnabled || AppLaunchOptions.SoftwareRendererRequested);
     using var windowIcon = LoadWindowIcon();
     return AwAppBuilder.Create().UseRenderer(renderer).ConfigureFonts(StudioApp.RegisterFallback)
 #if LINUX_DESKTOP
-        .UsePlatform(platform).UseAppId("AudioRelaySharp")
+        .UseClientSideWindowDecorations().UseAppId("AudioRelaySharp")
 #endif
         .UseWindow(options => options.Icon = windowIcon)
         .ConfigureHost((ui, context) => LogRenderer(ui, renderer, context.Platform.Name))
