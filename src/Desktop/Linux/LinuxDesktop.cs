@@ -27,8 +27,8 @@ internal static class LinuxDesktop
     public static void Mount(StudioHost host, Window window, string lockPath)
     {
         var handle = window.TryGetPlatformHandle();
-        if (handle is { HandleDescriptor: "XID", DisplayHandle: not 0 })
-            host.Caption = new X11Caption(window);
+        if (handle is { HandleDescriptor: "XID" })
+            host.BindCaption = new X11Caption(window).Bind;
 
         // A second launch touches the existing per-profile lock. Only enable
         // background minimization once there is a way back without a tray.

@@ -3,7 +3,7 @@
     <EmbeddedResource Include="Chinese.otf" LogicalName="Relay.Chinese.otf" />
     <ProjectReference Include="../Core/Relay.Core.csproj"/>
     <PackageReference Include="AwAUI" Version="$(AwVersion)"/>
-    <PackageReference Include="AwAUI.Arc.Core" Version="0.3.0-preview.2" />
+    <PackageReference Include="AwAUI.Arc.Core" Version="0.3.4" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
   </ItemGroup>
 </Project>

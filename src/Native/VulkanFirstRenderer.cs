@@ -60,9 +60,7 @@ internal sealed class VulkanFirstRenderer : RenderBackend
         ArgumentNullException.ThrowIfNull(surface);
         if (surface.GetFeature<IAndroidWindowSurface>() is { } android)
             return new AndroidTarget(this, surface, android);
-        var target = Bind(surface);
-        return state == State.Primary && surface.GetFeature<IWin32WindowSurface>() is { } window
-            ? new WindowsTarget(this, window, target) : target;
+        return Bind(surface);
     }
 
     RenderTarget Bind(NativeSurface surface)
@@ -139,62 +137,6 @@ internal sealed class VulkanFirstRenderer : RenderBackend
         preview?.Dispose();
         backend.Degraded -= ReportDegradation;
         backend.Dispose();
-    }
-
-    // AwAUI 0.3.0-preview.1's Win32 paint handler blits a DIB (or fills black when
-    // there is none) after OnFrame unless the GPU target claims presentation.
-    // D3D11 does this itself. Vulkan needs the same notifications on each HWND.
-    sealed class WindowsTarget : RenderTarget
-    {
-        readonly VulkanFirstRenderer owner;
-        readonly IWin32WindowSurface window;
-        readonly RenderTarget target;
-        bool claimed = true, disposed;
-
-        internal WindowsTarget(VulkanFirstRenderer owner, IWin32WindowSurface window, RenderTarget target)
-        {
-            this.owner = owner;
-            this.window = window;
-            this.target = target;
-            window.SetGpuPresented(true);
-        }
-
-        public override PixelSize PixelSize => target.PixelSize;
-        public override double Scale => target.Scale;
-        public override bool LastFramePresented => target.LastFramePresented;
-
-        void Release()
-        {
-            if (!claimed) return;
-            claimed = false;
-            window.SetGpuPresented(false);
-        }
-
-        public override void Resize(PixelSize size, double scale)
-        {
-            target.Resize(size, scale);
-            if (owner.backend is VulkanRenderBackend { IsSoftwareFallback: true }) Release();
-        }
-
-        public override void Render(DisplayList content, in RenderOptions options)
-        {
-            target.Render(content, in options);
-            if (owner.backend is VulkanRenderBackend { IsSoftwareFallback: true }) Release();
-            else if (claimed && target.LastFramePresented) window.NotifyGpuFramePresented();
-        }
-
-        public override void ReadPixels(PixelRect rect, Span<byte> destination, PixelFormat format) =>
-            target.ReadPixels(rect, destination, format);
-
-        public override T? GetFeature<T>() where T : class => target.GetFeature<T>() ?? base.GetFeature<T>();
-
-        public override void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            try { target.Dispose(); }
-            finally { Release(); }
-        }
     }
 
     // Android attaches the SurfaceView after the UI host has been created.

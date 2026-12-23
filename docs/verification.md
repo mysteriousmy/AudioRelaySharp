@@ -1,5 +1,18 @@
 # AudioRelaySharp verification · 验证记录
 
+## 0.3.2 Windows microphone setup and AwAUI · 虚拟麦克风和窗口验证
+
+Both .NET 11 and .NET 10 passed 97 tests with the Mac interop fixture enabled. The browser suite passed 17 tests. These include VB-CABLE package validation, route selection and busy-device recovery. The app uses the published AwAUI 0.3.8 and AwA.Arc 0.3.4 packages.
+
+| Local check / 本地验证 | Result / 结果 |
+| --- | --- |
+| Linux x64 NativeAOT | Xfwm4 on X11 and labwc and niri on Wayland passed dragging, maximize and restore by button and double-click, eight resize directions, minimize, reactivate and close at 390 × 520. |
+| PipeWire | The 30-second virtual PCM/UDP loopback received 6,229 of 6,229 packets with no playback underruns or rebuffers during the tone. |
+| Android | Built the arm64 and x86_64 APK with .NET Android 37.2.31. On the Android 17 x86_64 emulator, the settings screen returned after three landscape/portrait cycles and three background/resume cycles in the same process. |
+| WebAssembly AOT | The player loaded in Chromium at 1060 × 766 and 390 × 760. All 51 Brotli and 51 gzip files decompressed to the original bytes. |
+
+常规版和兼容版各通过 97 项测试，浏览器端通过 17 项。Linux 窗口验证覆盖 Xfwm4、labwc 和 niri。只用 X11 的默认标题栏手势时，Xfwm4 可能接管第二次点击。因此应用等指针移动后再开始拖动，最大化由 AwAUI 完成。Android 和音频测试分别使用模拟器和虚拟设备，不能据此推断真机驱动表现或端到端延迟。
+
 ## 0.3.1 Standard and Compatible · 双版本验证
 
 Windows and Linux ship in two editions. Standard uses .NET 11 NativeAOT. Compatible uses .NET 10 NativeAOT from the same source and reuses the same browser client. The [release rehearsal](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/50936502130) built and checked 29 packages. Both SDKs passed 83 tests, including older profiles with omitted fields and explicit zero values.

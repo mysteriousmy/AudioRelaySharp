@@ -19,7 +19,7 @@ public sealed class StudioHost(RelayEngine engine)
     public Func<string, Task>? Prepare { get; init; }
     public ICableSetup? Cable { get; init; }
     public Action<Window>? MountWindow { get; init; }
-    public ICaptionActions? Caption { get; set; }
+    public Action<Div>? BindCaption { get; set; }
     public bool MinimizeToBackground { get; set; }
     public Action<bool>? ApplyDarkMode { get; init; }
     public Action? StopService { get; init; }

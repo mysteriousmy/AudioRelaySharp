@@ -5,14 +5,6 @@ using A = AwA.Arc.ArcIcons;
 
 namespace Relay;
 
-// Optional pair so a platform can use the same maximize request for both
-// double-clicks on the caption and the explicit maximize button.
-public interface ICaptionActions
-{
-    void Bind(Div titleBar);
-    void ToggleMaximize();
-}
-
 public sealed partial class Studio
 {
     static bool LinuxDesktop => OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid();
@@ -57,7 +49,7 @@ public sealed partial class Studio
 
         // AwAUI excludes interactive descendants from caption dragging and forwards
         // native button hit tests to the window manager (including Windows Snap).
-        if (host.Caption is { } caption) caption.Bind(top);
+        if (host.BindCaption is { } bind) bind(top);
         else top.Attributes["data-window-region"] = "caption";
         if (OperatingSystem.IsWindows()) mark.Attributes["data-window-region"] = "sysmenu";
         if (OperatingSystem.IsMacOS() && titleWindow?.WindowState != WindowState.FullScreen)
@@ -115,18 +107,12 @@ public sealed partial class Studio
                 else titleWindow?.Minimize();
             }),
             CaptionButton("maximize", maximized ? "还原窗口" : "最大化", maximized ? A.Copy : A.Square,
-                ToggleMaximize),
+                () => titleWindow?.ToggleMaximize()),
             CaptionButton("close", toTray ? "隐藏到托盘" : "关闭主窗口", A.X, () =>
             {
                 if (toTray) titleWindow?.Hide();
                 else titleWindow?.Close();
             }));
-    }
-
-    void ToggleMaximize()
-    {
-        if (host.Caption is { } caption) caption.ToggleMaximize();
-        else titleWindow?.ToggleMaximize();
     }
 
     Button CaptionButton(string region, string label, SvgDocument icon, Action click)

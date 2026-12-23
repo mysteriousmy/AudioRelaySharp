@@ -70,31 +70,24 @@ public sealed class RendererTests
     }
 
     [TestMethod]
-    public void Win32VulkanOwnsPaintBetweenFramesAndOnlyNotifiesAcceptedPresents()
+    public void Win32LeavesPresentationToTheSelectedBackend()
     {
         var gpu = new TestDevice("primary");
         using var renderer = new VulkanFirstRenderer(gpu, Unexpected);
         var surface = new WindowsSurface();
         using var target = renderer.CreateRenderTarget(surface);
-        Assert.IsTrue(surface.Gpu, "WM_PAINT must not fill a Vulkan surface with a black stock brush");
+        Assert.AreSame(gpu.Target, target, "AwAUI owns the Win32 presentation lifecycle");
         var damage = new PixelRect(2, 3, 4, 5);
         var frame = new RenderOptions(default, damage);
         target.Render(DisplayList.Empty, frame);
-        Assert.AreEqual(1, surface.Presents);
+        Assert.IsTrue(target.LastFramePresented);
         Assert.AreEqual(damage, gpu.Damage);
         gpu.Presented = false;
         target.Resize(surface.Size, 2);
         target.Render(DisplayList.Empty, frame);
         Assert.IsFalse(target.LastFramePresented);
-        Assert.IsTrue(surface.Gpu, "A skipped present must retain the previous image");
-        Assert.AreEqual(1, surface.Presents);
-        gpu.Presented = true;
-        target.Render(DisplayList.Empty, frame);
-        Assert.AreEqual(2, surface.Presents);
-        target.Dispose();
-        target.Dispose();
         Assert.IsFalse(surface.Gpu);
-        Assert.AreEqual(1, gpu.Released);
+        Assert.AreEqual(0, surface.Presents, "The selector must not duplicate backend notifications");
     }
 
     [TestMethod]
@@ -226,6 +219,7 @@ public sealed class RendererTests
         public override string Name => name;
         public override BackendCapabilities Capabilities => BackendCapabilities.Gpu;
         public int Created, Released;
+        public RenderTarget? Target;
         public bool Disposed;
         public bool Presented = true;
         public PixelRect? Damage;
@@ -240,7 +234,7 @@ public sealed class RendererTests
             if (failure != null) throw failure;
             Assert.AreEqual(Created, Released, "Previous swapchain is still live");
             Created++;
-            return new TestTarget(this);
+            return Target = new TestTarget(this);
         }
         public override void Dispose()
         {

@@ -13,7 +13,7 @@ dotnet run --project src/Desktop
 
 开发运行使用常规 .NET 构建。发布脚本对 Windows、Linux、macOS、Android 使用项目中启用的 `PublishAot`，Web 使用 `RunAOTCompilation`。所有版本都不要求终端用户另装 .NET。不要把浏览器的 WebAssembly AOT 与原生平台的 NativeAOT 混为同一工具链。[.NET WebAssembly 构建工具](https://learn.microsoft.com/aspnet/core/blazor/webassembly-build-tools-and-aot)和 [Native AOT 部署](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)分别介绍两者。
 
-依赖版本固定在各项目和 `Directory.Build.props`。当前使用已发布的 AwAUI 0.3.0-preview.1，配合 Arc.Core 0.3.0-preview.2。未引入本地未发布 PR 快照。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
+依赖版本固定在各项目和 `Directory.Build.props`。当前使用已发布的 AwAUI 0.3.8，配合 Arc.Core 0.3.4。未引入本地未发布 PR 快照。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
 
 ## 生成可分发包
 
@@ -153,7 +153,7 @@ python3 scripts/check-release.py
 
 ### Android
 
-需要 .NET Android 工作负载、JDK、Android SDK 37、匹配的 build-tools 与 NDK。此次使用 .NET Android 37.2.29、build-tools 37.0.0 和 NDK 28.2.13676358。若使用非默认安装路径，可用构建属性 `AndroidSdkDirectory`、`AndroidNdkDirectory` 和 `JavaSdkDirectory`。
+需要 .NET Android 工作负载、JDK、Android SDK 37、匹配的 build-tools 与 NDK。0.3.2 使用 .NET SDK 11.0.101、.NET Android 37.2.31、JDK 21、build-tools 37.0.0 和 NDK 28.2.13676358 验证。若使用非默认安装路径，可用构建属性 `AndroidSdkDirectory`、`AndroidNdkDirectory` 和 `JavaSdkDirectory`。
 
 ```sh
 dotnet workload install android

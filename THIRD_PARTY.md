@@ -6,8 +6,8 @@ The original AudioRelaySharp sources are available under the [MIT license](LICEN
 | --- | --- |
 | .NET 11 runtime, ASP.NET Core and .NET for Android | MIT and upstream notices. [Runtime](https://github.com/dotnet/runtime/tree/v11.0.0), [ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v11.0.0), [Android](https://github.com/dotnet/android) |
 | .NET 10 runtime and ASP.NET Core (Compatible) | MIT · [Runtime](https://github.com/dotnet/runtime/tree/v10.0.16) and [notices](licenses/dotnet10-NOTICES.txt) · [ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v10.0.16) and [notices](licenses/aspnetcore10-NOTICES.txt) |
-| AwAUI 0.3.0-preview.1 | [MIT](licenses/AwAUI.txt) · [source](https://github.com/AwAUI/AwAUI) |
-| AwAUI.Arc.Core 0.3.0-preview.2 | [MIT](licenses/AwA.Arc.txt) · [source](https://github.com/AwAUI/AwA.Arc) · [icon and upstream notices](licenses/AwA.Arc-NOTICES.md) |
+| AwAUI 0.3.8 | [MIT](licenses/AwAUI.txt) · [source](https://github.com/AwAUI/AwAUI) |
+| AwAUI.Arc.Core 0.3.4 | [MIT](licenses/AwA.Arc.txt) · [source](https://github.com/AwAUI/AwA.Arc) · [icon and upstream notices](licenses/AwA.Arc-NOTICES.md) |
 | Concentus 2.2.3 | [BSD-style notices](licenses/Concentus.txt) · [source](https://github.com/lostromb/concentus) |
 | YY-Thunks 1.2.3, Windows x64 | [MIT](licenses/YY-Thunks.txt) · [corresponding source](https://github.com/Chuyu-Team/YY-Thunks/tree/b41fb80b8d316581eec0959600aeb0e7339d0e5e) |
 | VC-LTL 5.3.1, Windows x64 | [EPL-2.0](licenses/VC-LTL.txt) · [corresponding source and build files](https://github.com/Chuyu-Team/VC-LTL5/tree/cba9ab9bda943d1659b3d89aef9227f53423f0d5) |

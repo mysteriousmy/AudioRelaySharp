@@ -38,7 +38,7 @@ Download the `aur-recipe` artifact from a successful workflow and extract it. Re
 To regenerate both packages from a published release in a Linux checkout, use Bash, Docker, Git, jq and an authenticated GitHub CLI. The build uses a pinned x86_64 Arch image. It repackages the two native executables offline and checks both ELF architectures. It does not emulate the ARM CPU.
 
 ```sh
-tag=v0.3.1
+tag=v0.3.2
 dist=$(mktemp -d)
 bash scripts/aur/download.sh "$tag" "$dist"
 bash scripts/aur/prepare.sh "$tag" "$dist" artifacts/aur 1

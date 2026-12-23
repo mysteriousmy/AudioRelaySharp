@@ -42,11 +42,8 @@
   </Target>
   <ItemGroup>
     <ProjectReference Include="../UI/Relay.UI.csproj"/>
-    <!-- Desktop.App 0.3.0-preview.1 strips Vulkan runtime assets on Windows. -->
-    <PackageReference Include="AwAUI.Desktop.Windows" Version="$(AwVersion)" Condition="'$(Win32Desktop)' == 'true'"/>
+    <PackageReference Include="AwAUI.Desktop.App" Version="$(AwVersion)"/>
     <EmbeddedResource Include="../../assets/relay-128.png" LogicalName="Relay.Window.png" Condition="'$(MacDesktop)' != 'true'"/>
-    <PackageReference Include="AwAUI.Desktop.macOS" Version="$(AwVersion)" Condition="'$(MacDesktop)' == 'true'"/>
-    <PackageReference Include="AwAUI.Desktop.Linux" Version="$(AwVersion)" Condition="'$(Win32Desktop)' != 'true' and '$(MacDesktop)' != 'true'"/>
     <PackageReference Include="AwAUI.Rhi.Vulkan" Version="$(AwVersion)" Condition="'$(MacDesktop)' != 'true'"/>
     <Compile Include="../Native/VulkanFirstRenderer.cs" Link="VulkanFirstRenderer.cs" Condition="'$(MacDesktop)' != 'true'"/>
     <Compile Remove="Windows/*.cs" Condition="'$(Win32Desktop)' != 'true'"/>
