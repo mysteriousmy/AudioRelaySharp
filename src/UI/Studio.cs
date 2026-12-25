@@ -60,6 +60,7 @@ public sealed partial class Studio(StudioHost host) : Component
     Config C => Prefs.Read;
     protected override string? GlobalStyleSheet => StudioStyle.Css;
     readonly StudioMotion motion = new();
+    UpdatePanel? updates;
     Timer? timer;
     int pending, tab, tick, bufferDraft, connectionView;
     readonly float[] queueHistory = new float[96], rttHistory = new float[96];
@@ -119,6 +120,8 @@ public sealed partial class Studio(StudioHost host) : Component
         backButton = Root?.Host?.Window.GetFeature<IBackButtonService>();
         RefreshDevices();
         var dispatcher = Root?.Host?.Dispatcher;
+        updates = new UpdatePanel(C.Updates, value => Prefs.Update(c => c with { Updates = value }),
+            L, Invalidate, Platform, dispatcher);
         timer = new Timer(_ =>
         {
             if (dispatcher == null || Interlocked.Exchange(ref pending, 1) != 0) return;
@@ -136,6 +139,7 @@ public sealed partial class Studio(StudioHost host) : Component
 
                 var links = Engine.Links;
                 var request = Engine.Requests.FirstOrDefault();
+                if (links.Length == 0 && request == null) updates?.Tick();
                 bool stats = popup == "stats" && request == null && editing?.Connected == true;
                 bool sampled = stats && now - chartSampleAt >= ChartPeriod;
                 if (sampled)
@@ -176,6 +180,8 @@ public sealed partial class Studio(StudioHost host) : Component
     protected override void OnUnmount()
     {
         timer?.Dispose();
+        updates?.Dispose();
+        updates = null;
         DetachTitleBar();
         motion.Dispose();
         if (backButton != null) backButton.BackRequested -= Back;
@@ -308,6 +314,7 @@ public sealed partial class Studio(StudioHost host) : Component
         switch (tab)
         {
             case 0:
+                if (updates?.Announcement(mobile) is { } update) body.Children.Add(update);
                 body.Children.Add(Hero(links));
                 foreach (var link in links) body.Children.Add(Session(link));
                 body.Children.Add(D(mobile ? "col" : "columns console", Peers(links), Quick(links)));

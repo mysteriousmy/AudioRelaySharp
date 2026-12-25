@@ -15,6 +15,8 @@
     <Compile Include="../UI/StudioArt.cs" Link="StudioArt.cs"/>
     <Compile Include="../UI/StudioMotion.cs" Link="StudioMotion.cs"/>
     <Compile Include="../Core/PlaybackBuffer.cs" Link="PlaybackBuffer.cs"/>
+    <Compile Include="../Core/ReleaseUpdates.cs" Link="ReleaseUpdates.cs"/>
+    <Compile Include="../UI/UpdatePanel.cs" Link="UpdatePanel.cs"/>
     <Compile Include="../Core/AudioQuality.cs" Link="AudioQuality.cs"/>
     <Compile Include="../UI/PlaybackPicker.cs" Link="PlaybackPicker.cs"/>
   </ItemGroup>

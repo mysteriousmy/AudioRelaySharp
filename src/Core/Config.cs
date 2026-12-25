@@ -35,6 +35,7 @@ public sealed record Config
     public bool Host { get; init; }
     public bool Web { get; init; }
     public bool AutoReconnect { get; init; } = true;
+    public UpdateSettings Updates { get; init; }
     public bool AutoStart { get; init; }
     public bool Tray { get; init; }
     public bool Dark { get; init; } = true;

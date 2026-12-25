@@ -117,9 +117,11 @@ public sealed partial class Studio
         var language = Tabs(["简体中文","English"], C.English ? 1 : 0, i => Update(c => c with { English = i == 1 }));
         if (!ShortSettings)
             body.Children.Add(D("split", T("设置","h1"), D("languages", language)));
-        var gallery = new ThemePicker(L, motion).Gallery(PaletteColumns,
+        var themes = new ThemePicker(L, motion);
+        var gallery = themes.Gallery(PaletteColumns,
             key => Update(c => c with { Theme = key }), SetDark);
         body.Children.Add(D(ShortSettings ? "card appearance low" : "card appearance", gallery));
+        if (updates != null) body.Children.Add(updates.Card(themes, mobile));
         void Save()
         {
             if (string.IsNullOrWhiteSpace(draftName)) { Toast("请填写设备名称"); return; }

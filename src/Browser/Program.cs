@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AwAUI.Browser;
 using AwAUI.Themes.Fluent;
 using AwAUI.UI;
@@ -10,12 +12,17 @@ return await BrowserAppBuilder.Create().UseFallbackFont("Chinese.otf",true).RunA
 
 internal static partial class WebAppearance
 {
+    [JSImport("updates","appearance")] public static partial string Updates();
+    [JSImport("saveUpdates","appearance")] public static partial bool SaveUpdates(string settings);
     [JSImport("theme","appearance")] public static partial string Theme();
     [JSImport("dark","appearance")] public static partial bool Dark();
     [JSImport("reduced","appearance")] public static partial bool Reduced();
     [JSImport("tint","appearance")] public static partial void Tint(string color);
     [JSImport("save","appearance")] public static partial void Save(string key, bool dark, bool reduced);
 }
+
+[JsonSerializable(typeof(UpdateSettings))]
+internal partial class BrowserJson : JsonSerializerContext;
 
 internal static partial class WebAudio
 {
@@ -41,6 +48,7 @@ public sealed class WebPlayer : Component
     bool muted, english, reduceMotion, dark = true;
     StudioTheme theme = StudioTheme.All[0];
     readonly StudioMotion motion = new();
+    UpdatePanel? updates;
     PlaybackPicker Picker => picker ??= new(L);
     PlaybackPicker? picker;
     PlaybackBuffer buffer;
@@ -53,6 +61,19 @@ public sealed class WebPlayer : Component
     protected override void OnMount()
     {
         motion.Mount(Root?.Host);
+        // A visitor on a local URL should not contact GitHub without opting in.
+        var settings = new UpdateSettings(Disabled: true);
+        var saved = WebAppearance.Updates();
+        if (saved.Length > 0)
+        {
+            try { settings = JsonSerializer.Deserialize(saved, BrowserJson.Default.UpdateSettings); }
+            catch (JsonException) { }
+        }
+        updates = new UpdatePanel(settings, updated =>
+        {
+            if (!WebAppearance.SaveUpdates(JsonSerializer.Serialize(updated, BrowserJson.Default.UpdateSettings)))
+                throw new IOException();
+        }, L, Invalidate, Platform, Root?.Host?.Dispatcher);
         theme = StudioTheme.Find(WebAppearance.Theme());
         dark = WebAppearance.Dark();
         reduceMotion = WebAppearance.Reduced();
@@ -65,6 +86,7 @@ public sealed class WebPlayer : Component
         {
             motion.SlowTick();
             string next = WebAudio.State();
+            if (next == "idle") updates?.Tick();
             if (next == status && (popup != "appearance" || columns == PaletteColumns)) return;
             if (next != status && next.StartsWith("failed|", StringComparison.Ordinal)) errorView++;
             status = next;
@@ -75,6 +97,8 @@ public sealed class WebPlayer : Component
     protected override void OnUnmount()
     {
         timer?.Dispose();
+        updates?.Dispose();
+        updates = null;
         motion.Dispose();
         WebAudio.Stop();
     }
@@ -186,8 +210,11 @@ public sealed class WebPlayer : Component
                 if (busy) {WebAudio.Stop();status="idle";}
                 else {status="working"; muted=false;WebAudio.Connect(new[]{"listen","mic","duplex"}[mode],quality.Kbps());}
             }));
-        var body = D("body",D("hero",T("WEB PLAYER   /   浏览器","tag"),T(title,"h1"),T(sub,"quiet"),
-            motion.Wave(live ? static () => (float)WebAudio.Peak() : null)),card,T("本地直连 · 关闭页面将停止传输","quiet"));
+        var body = D("body", busy ? null : updates?.Announcement(true),
+            D("hero",T("WEB PLAYER   /   浏览器","tag"),T(title,"h1"),T(sub,"quiet"),
+                motion.Wave(live ? static () => (float)WebAudio.Peak() : null)),
+            card, T("本地直连 · 关闭页面将停止传输","quiet"),
+            updates?.Card(new ThemePicker(L, motion), true));
         body.Style="max-width:660px;";
         var colors = new Button
         {

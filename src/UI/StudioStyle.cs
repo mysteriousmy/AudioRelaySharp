@@ -190,6 +190,9 @@ public static class StudioStyle
     .mobile .languages { width: 170px; }
     .preferences .card { gap: 12px; }
     .preferences .toggle { padding: 3px 0; }
+    .card.updates { gap: 12px; padding: 16px 22px; }
+    .updates.highlight { background-color: var(--active); border-color: var(--accent); }
+    .updates.split-update { flex-direction: row; align-items: center; }
     .radio { flex: 1; padding: 0 9px; height: 34px; font-size: 13px; }
     .detail { border-radius: 12px; padding: 16px; gap: 12px; background-color: var(--raised); }
     .notice { border-radius: 12px; padding: 10px 14px; background-color: var(--raised); }

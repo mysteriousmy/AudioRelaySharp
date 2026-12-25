@@ -46,7 +46,7 @@ jobs:
         run: |
           dotnet build AudioRelaySharp.slnx -c Release
           dotnet test tests/Relay.Tests -c Release -p:TestMacInterop=true
-      - name: Test browser audio
+      - name: Test browser audio and preferences
         run: node --test tests/Browser/audio.test.mjs
       - name: Check source packaging
         run: |

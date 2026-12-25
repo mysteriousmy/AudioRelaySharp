@@ -169,18 +169,39 @@ test('WebPreferencesSurviveReconnectAndHandleMissingStorage', () => {
     assert.equal(c.buffer(),200);
 });
 
+function preferences(saved, blocked = false) {
+    const page = {
+        localStorage: {
+            getItem(key) { if (blocked) throw Error(); return saved.get(key) ?? null; },
+            setItem(key, value) { if (blocked) throw Error(); saved.set(key, value); }
+        }
+    };
+    runInNewContext(source('appearance.js').replaceAll('export ',''), page);
+    return page;
+}
+
+test('UpdateChecksRequireAnExplicitBrowserPreference', () => {
+    const saved = new Map();
+    const prefs = preferences(saved);
+    assert.equal(prefs.updates(), '');
+    for (const value of ['{}', 'broken', 'null', '{"Disabled":"false"}', '{"Latest":"1.0.0"}']) {
+        saved.set('ars.updates', value);
+        assert.equal(prefs.updates(), '');
+    }
+    for (const disabled of [false, true]) {
+        const value = JSON.stringify({ Disabled: disabled, Latest: '1.0.0', Dismissed: '1.0.0' });
+        assert.equal(prefs.saveUpdates(value), true);
+        prefs.save('iris', false, true);
+        assert.equal(preferences(saved).updates(), value);
+        const privatePage = preferences(saved, true);
+        assert.equal(privatePage.updates(), '');
+        assert.equal(privatePage.saveUpdates(value), false);
+    }
+});
+
 test('AppearanceSurvivesReloadAndFallsBackWhenStorageIsInvalidOrBlocked', () => {
     const saved = new Map([['ars.kbps','450']]);
-    function load(blocked = false) {
-        const page = {
-            localStorage: {
-                getItem(key) { if (blocked) throw Error(); return saved.get(key) ?? null; },
-                setItem(key, value) { if (blocked) throw Error(); saved.set(key, value); }
-            }
-        };
-        runInNewContext(source('appearance.js').replaceAll('export ',''), page);
-        return page;
-    }
+    const load = blocked => preferences(saved, blocked);
     const prefs = load();
     assert.equal(prefs.theme(), '');
     assert.equal(prefs.dark(), true);
