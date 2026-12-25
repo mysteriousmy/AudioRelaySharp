@@ -17,6 +17,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 import macos
 import installers
+import upx_pack
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext(".//Version")
@@ -181,13 +182,12 @@ def package(target, options, temp, web):
         out = out or publish("Desktop", temp / ("native-" + target), rid, compatible=compatible)
         exe = "AudioRelaySharp.exe" if win else "AudioRelaySharp"
         check_desktop_runtime((out / exe).read_bytes(), compatible)
-        shutil.copy2(out / exe, staging)
+        upx_pack.pack(out / exe, staging / exe)
         if win:
             installers.windows_rtc(arch, out, staging)
             if not options.no_vbcable:
                 vb_cable(options.vbcable, staging)
         else:
-            (staging / exe).chmod(0o755)
             shutil.copy2(ROOT / "assets/relay.svg", staging)
     if target.startswith("linux-"):
         result = temp / (package_name + ".tar.gz")

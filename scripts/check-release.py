@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True
+import upx_pack
 from release import (ARCH_PACKAGES, CABLE, CABLE_HASH, COMPATIBLE, DESKTOP_RIDS, EDITIONS,
                      MAC_MINIMUM, NAME, ROOT, VERSION, check_desktop_runtime, checksums, digest,
                      installers, macos, release_files, source_files)
@@ -33,7 +34,7 @@ def check_files(names):
                 and p.name not in {"settings.json", "instance.lock", ".env"}, f"Private or debug file {name}")
 
 
-def check_windows_icons(exe):
+def check_windows_icons(exe, packed):
     # The Win32 shell uses the ICO resources in the PE. AwAUI creates both HWND
     # icons from a separate embedded bitmap when the application opens.
     require((ROOT / "assets/relay-128.png").read_bytes() in exe, "Missing or outdated window icon")
@@ -44,7 +45,7 @@ def check_windows_icons(exe):
     for index in range(count):
         width, height, length, start = struct.unpack_from("<BB6xII", ico, 6 + index * 16)
         require(width == height and length > 0 and start + length <= len(ico), "Invalid ICO image")
-        require(ico[start:start + length] in exe, f"Missing or outdated {width or 256}px application icon")
+        require(ico[start:start + length] in packed, f"Missing or outdated {width or 256}px application icon")
         sizes.add(width or 256)
     require({16, 32, 256} <= sizes, "Incomplete application icon")
 
@@ -105,6 +106,27 @@ def check_elf(data, arch):
     require(data.startswith(b"\x7fELF\x02\x01"), "Expected little-endian ELF64")
     require(struct.unpack_from("<H", data, 18)[0] == {"arm64": 183, "x64": 62}[arch],
             "Wrong ELF CPU architecture")
+
+
+def check_android_library(data, arch):
+    # zipalign checks offsets inside the APK. Android's loader also requires
+    # every ELF PT_LOAD segment to be mappable on 16 KiB pages.
+    check_elf(data, arch)
+    table, = struct.unpack_from("<Q", data, 32)
+    stride, count = struct.unpack_from("<HH", data, 54)
+    require(stride >= 56 and table + stride * count <= len(data), "Invalid ELF program headers")
+    pagesize = 16384
+    found = False
+    for index in range(count):
+        header = table + index * stride
+        if struct.unpack_from("<I", data, header)[0] != 1:
+            continue
+        found = True
+        offset, address = struct.unpack_from("<QQ", data, header + 8)
+        alignment, = struct.unpack_from("<Q", data, header + 48)
+        require(alignment >= pagesize and (address - offset) % pagesize == 0,
+                f"Android {arch} segment {index} is not aligned for 16 KiB pages")
+    require(found, f"Android {arch} library has no loadable segments")
 
 
 def check_linux_installer(path, arch, edition):
@@ -203,9 +225,11 @@ def verify(path, complete=False):
             exe = prefix + "AudioRelaySharp"
             require(archive.getmember(exe).mode & 0o111, "ELF is not executable")
             check_elf(data[exe], arch)
-            check_desktop_runtime(data[exe], compatible)
-            check_glibc(data[exe])
-            require((ROOT / "assets/relay-128.png").read_bytes() in data[exe],
+            original = upx_pack.inspect_image(data[exe])
+            check_elf(original, arch)
+            check_desktop_runtime(original, compatible)
+            check_glibc(original)
+            require((ROOT / "assets/relay-128.png").read_bytes() in original,
                     "Missing or outdated Linux window icon")
     else:
         with zipfile.ZipFile(path) as archive:
@@ -225,7 +249,7 @@ def verify(path, complete=False):
                              if k.startswith(web_root)})
         if path.suffix == ".apk":
             for abi, architecture in [("arm64-v8a", "arm64"), ("x86_64", "x64")]:
-                check_elf(data[f"lib/{abi}/libRelay.Android.so"], architecture)
+                check_android_library(data[f"lib/{abi}/libRelay.Android.so"], architecture)
             require(not any(n.endswith(".dll") for n in data), "Unexpected managed Android DLL")
             require(any(n.endswith("/AudioRelaySharp.txt") for n in data), "Missing Android notices")
             return None
@@ -236,14 +260,17 @@ def verify(path, complete=False):
                 require(data[prefix + f.relative_to(ROOT).as_posix()] == f.read_bytes(), f"Outdated source {f}")
             return None
         if path.name.startswith(NAME + "-win-"):
-            check_desktop_runtime(data[prefix + "AudioRelaySharp.exe"], compatible)
             for name in ("AudioRelaySharp.exe", "datachannel.dll"):
                 check_pe(data[prefix+name], 0xaa64 if arch == "arm64" else 0x8664)
+            packed = data[prefix + "AudioRelaySharp.exe"]
+            original = upx_pack.inspect_image(packed)
+            check_pe(original, 0xaa64 if arch == "arm64" else 0x8664)
+            check_desktop_runtime(original, compatible)
             require(hashlib.sha256(data[prefix+"datachannel.dll"]).hexdigest() == installers.RTC_DLL[arch],
                     "Incorrect WebRTC library")
-            check_windows_icons(data[prefix+"AudioRelaySharp.exe"])
+            check_windows_icons(original, packed)
             if arch == "x64" and (complete or path.with_name(path.stem + "-setup.exe").exists()):
-                check_win7(data[prefix+"AudioRelaySharp.exe"])
+                check_win7(original)
             if complete:
                 require(prefix + CABLE in data, "Missing original VB-CABLE package")
             if prefix + CABLE in data:

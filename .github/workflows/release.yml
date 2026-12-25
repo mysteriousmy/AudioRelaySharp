@@ -123,7 +123,7 @@ jobs:
       - name: Check idle UDP shutdown on macOS
         if: runner.os == 'macOS'
         run: dotnet test tests/Relay.Tests -c Release --filter 'FullyQualifiedName~IdleReceiverStopsWithoutWaitingForAnotherPeer'
-      - name: Build portable packages and installers
+      - name: Build and verify packages (UPX on Windows and Linux)
         shell: bash
         env:
           TARGET_RID: ${{ matrix.target }}
