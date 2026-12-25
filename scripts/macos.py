@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import native_opus
+
 BUNDLE = "AudioRelaySharp.app"
 IDENTIFIER = "org.audiorelaysharp.app"
 EXECUTABLE = "AudioRelaySharp"
@@ -122,6 +124,7 @@ def verify(files, version, minimum):
         check(cpu in arches and alignment <= 20 and start % (1 << alignment) == 0, "architecture")
         arches.remove(cpu)
         code = image[start:start + size]
+        native_opus.check_image(files["MacOS/" + EXECUTABLE], start, start + size)
         magic, target, _, kind, count = struct.unpack_from("<5I", code)
         check(len(code) == size and (magic, target, kind) == (0xfeedfacf, cpu, 2), "Mach-O executable")
         offset = 32

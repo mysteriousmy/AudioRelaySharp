@@ -14,7 +14,7 @@ if [[ "$(uname -s)" == Linux ]] && ! command -v rcodesign >/dev/null; then
   trap 'rm -rf -- "$temporary"' EXIT
   package="apple-codesign-$version-$cpu-unknown-linux-musl"
   echo "Fetching a pinned temporary rcodesign $version for this build"
-  curl --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 -fsSL \
+  curl --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 600 --retry 2 -fsSL \
     "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/$version/$package.tar.gz" \
     -o "$temporary/tool.tar.gz"
   (cd "$temporary"; echo "$digest  tool.tar.gz" | sha256sum --check -)

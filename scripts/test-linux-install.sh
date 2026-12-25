@@ -16,6 +16,7 @@ if [[ ${deb[0]} == *-compatible.deb ]]; then
 else
   [[ "$info" == *'NativeAOT 11.'* ]]
 fi
+"$d"/AudioRelaySharp-*-linux-*/AudioRelaySharp --check-opus
 "$d"/AudioRelaySharp-*-linux-*/AudioRelaySharp --check-local
 "$d/deb/usr/bin/audiorelaysharp" --check-local
 "$folder"/*.AppImage --appimage-extract-and-run --check-local

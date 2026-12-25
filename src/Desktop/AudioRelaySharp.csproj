@@ -51,6 +51,11 @@
     <Compile Remove="Linux/*.cs" Condition="'$(Win32Desktop)' == 'true' or '$(MacDesktop)' == 'true'"/>
     <FrameworkReference Include="Microsoft.AspNetCore.App"/>
   </ItemGroup>
+  <ItemGroup Condition="'$(ArsOpusRoot)' != ''">
+    <DirectPInvoke Include="arsopus" />
+    <NativeLibrary Include="$(ArsOpusRoot)/$(RuntimeIdentifier)/opus.lib" Condition="'$(Win32Desktop)' == 'true'" />
+    <NativeLibrary Include="$(ArsOpusRoot)/$(RuntimeIdentifier)/libopus.a" Condition="'$(MacDesktop)' == 'true'" />
+  </ItemGroup>
   <!-- Windows CI and xwin both use the MSVC ABI. AotAnywhere's MinGW linker
        has its own CRT and is retained for modern Windows development builds. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(UseAotAnywhere)' != 'true'">

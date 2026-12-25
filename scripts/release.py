@@ -15,8 +15,9 @@ import zipfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-import macos
 import installers
+import macos
+import native_opus
 import upx_pack
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +41,7 @@ SOURCE_FILES = ("LICENSE", ".gitignore", ".gitattributes", "README.md", "README.
 SOURCE_DIRS = (".github", "assets", "docs", "licenses", "scripts", "src", "tests")
 SOURCE_SUFFIXES = {".cs", ".csproj", ".ico", ".icns", ".svg", ".png", ".otf", ".md", ".txt",
                    ".sh", ".py", ".xml", ".css", ".html", ".js", ".mjs", ".desktop", ".wasm", ".c",
-                   ".iss", ".isl", ".ps1", ".yml", ".yaml"}
+                   ".iss", ".isl", ".ps1", ".yml", ".yaml", ".cmake"}
 SKIP_DIRS = {"bin", "obj", "TestResults", "__pycache__", ".git", ".vs", ".idea", "node_modules"}
 
 
@@ -76,7 +77,7 @@ def source_files():
                     yield path
 
 
-def publish(project: str, destination: Path, rid: str | None = None, *, compatible=False):
+def publish(project: str, destination: Path, rid: str | None = None, *, compatible=False, opus: Path | None = None):
     # The CLI resolves global.json from its working directory. The same source
     # graph builds with SDK 10 here while the browser and normal builds stay on 11.
     cwd = ROOT / "scripts/compatible" if compatible else ROOT
@@ -85,6 +86,8 @@ def publish(project: str, destination: Path, rid: str | None = None, *, compatib
         command += ["-r", rid]
     if compatible:
         command.append("-p:ArsCompatible=true")
+    if opus:
+        command.append(f"-p:ArsOpusRoot={opus}")
     subprocess.run(command, cwd=cwd, check=True)
     return destination
 
@@ -143,12 +146,15 @@ def vb_cable(original: Path | None, folder: Path):
 def package(target, options, temp, web):
     package_name = NAME + "-" + target
     staging = temp / package_name
+    opus = temp / "opus"
     if target == "android":
-        apkdir = options.apk_dir or publish("Android", temp / "apk")
+        if not options.apk_dir:
+            native_opus.build(opus, "android-arm64", "android-x64")
+        apkdir = options.apk_dir or publish("Android", temp / "apk", opus=opus)
         signed, = apkdir.glob("*-Signed.apk")
         with zipfile.ZipFile(signed) as apk:
             for abi in ("arm64-v8a", "x86_64"):
-                apk.getinfo(f"lib/{abi}/libRelay.Android.so")
+                native_opus.check_image(apk.read(f"lib/{abi}/libRelay.Android.so"))
             if any(name.endswith(".dll") for name in apk.namelist()):
                 raise SystemExit("Unexpected managed DLL in Android package")
         return [Path(shutil.copy2(signed, temp / (package_name + ".apk")))]
@@ -170,8 +176,12 @@ def package(target, options, temp, web):
         # Dragging the app out of the DMG should also install all license notices.
         # Put them inside the signed bundle, before computing its resource seal.
         notices(staging / macos.BUNDLE / "Contents/Resources/Notices")
-        arm = options.mac_arm64_dir or publish("Desktop", temp / "native-osx-arm64", "osx-arm64")
-        x64 = options.mac_x64_dir or publish("Desktop", temp / "native-osx-x64", "osx-x64")
+        if not (options.mac_arm64_dir and options.mac_x64_dir):
+            native_opus.build(opus, "osx-arm64", "osx-x64")
+        arm = options.mac_arm64_dir or publish("Desktop", temp / "native-osx-arm64", "osx-arm64", opus=opus)
+        x64 = options.mac_x64_dir or publish("Desktop", temp / "native-osx-x64", "osx-x64", opus=opus)
+        for folder in (arm, x64):
+            native_opus.check_image((folder / macos.EXECUTABLE).read_bytes())
         macos.bundle(staging, arm, x64, ROOT / "assets/relay.icns", VERSION, MAC_MINIMUM, options.mac_identity)
     elif target != "web":
         compatible = target.endswith(COMPATIBLE)
@@ -179,9 +189,15 @@ def package(target, options, temp, web):
         platform, arch = rid.split("-")
         win = platform == "win"
         out = getattr(options, platform + ("_arm64_dir" if arch == "arm64" else "_dir"))
-        out = out or publish("Desktop", temp / ("native-" + target), rid, compatible=compatible)
+        if win and not out and not (opus / rid / "opus.lib").is_file():
+            native_opus.build(opus, rid)
+        out = out or publish("Desktop", temp / ("native-" + target), rid, compatible=compatible,
+                             opus=opus if win else None)
         exe = "AudioRelaySharp.exe" if win else "AudioRelaySharp"
-        check_desktop_runtime((out / exe).read_bytes(), compatible)
+        image = (out / exe).read_bytes()
+        check_desktop_runtime(image, compatible)
+        if win:
+            native_opus.check_image(image)
         upx_pack.pack(out / exe, staging / exe)
         if win:
             installers.windows_rtc(arch, out, staging)

@@ -172,6 +172,7 @@ def mac(staging: Path) -> Path:
         subprocess.run(["codesign", "--verify", "--strict", "--deep", app], check=True)
         binary = app / "Contents/MacOS" / APP
         subprocess.run(["lipo", binary, "-verify_arch", "x86_64", "arm64"], check=True)
+        subprocess.run([binary, "--check-opus"], check=True, timeout=45)
         with subprocess.Popen([binary, "--check-local"]) as check:
             try:
                 status = check.wait(timeout=45)

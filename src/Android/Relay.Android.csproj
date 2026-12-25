@@ -15,6 +15,11 @@
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
+  <!-- The NativeAOT inner builds link a different archive for each APK ABI. -->
+  <ItemGroup Condition="'$(ArsOpusRoot)' != '' and '$(RuntimeIdentifier)' != ''">
+    <DirectPInvoke Include="arsopus" />
+    <NativeLibrary Include="$(ArsOpusRoot)/$(RuntimeIdentifier)/libopus.a" />
+  </ItemGroup>
   <ItemGroup>
     <AndroidAsset Include="../../LICENSE" Link="licenses/AudioRelaySharp.txt" />
     <AndroidAsset Include="../../licenses/*.txt" Link="licenses/%(Filename)%(Extension)" />

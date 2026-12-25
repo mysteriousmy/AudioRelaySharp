@@ -12,7 +12,7 @@ The original AudioRelaySharp sources are available under the [MIT license](LICEN
 | Concentus 2.2.3 | [BSD-style notices](licenses/Concentus.txt) · [source](https://github.com/lostromb/concentus) |
 | YY-Thunks 1.2.3, Windows x64 | [MIT](licenses/YY-Thunks.txt) · [corresponding source](https://github.com/Chuyu-Team/YY-Thunks/tree/b41fb80b8d316581eec0959600aeb0e7339d0e5e) |
 | VC-LTL 5.3.1, Windows x64 | [EPL-2.0](licenses/VC-LTL.txt) · [corresponding source and build files](https://github.com/Chuyu-Team/VC-LTL5/tree/cba9ab9bda943d1659b3d89aef9227f53423f0d5) |
-| libopus 1.6.1 for the web player | [BSD-style notices](licenses/Opus.txt) · [Xiph source and checksums](https://opus-codec.org/downloads/) · [WASM build script](scripts/build-web-opus.sh) |
+| libopus 1.6.1 for Windows, macOS, Android and the web player | [BSD-style notices](licenses/Opus.txt) · [Xiph source and checksums](https://opus-codec.org/downloads/) · [Native build script](scripts/native_opus.py) · [CMake](src/Native/Opus/CMakeLists.txt) · [WASM build script](scripts/build-web-opus.sh) |
 | QRCoder 1.7.0 | [MIT](licenses/QRCoder.txt) · [source](https://github.com/codebude/QRCoder) |
 | Subset of Noto Sans CJK SC and platform font data | [SIL OFL](licenses/Noto-OFL.txt) · [CJK source](https://github.com/notofonts/noto-cjk) · [Latin OFL](licenses/Noto-Latin-OFL.txt) · [Unicode data](licenses/UNICODE-LICENSE.txt) |
 

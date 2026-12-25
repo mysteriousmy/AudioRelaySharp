@@ -116,7 +116,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang zlib1g-dev squashfs-tools desktop-file-utils
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev squashfs-tools desktop-file-utils libopus0
       - name: Install user-mode emulation for old CPU tests
         if: runner.os == 'Linux' && endsWith(matrix.target, '-compatible')
         run: sudo apt-get install -y --no-install-recommends qemu-user-static
@@ -190,7 +190,9 @@ jobs:
           if [[ ! -x "$ANDROID_HOME/build-tools/37.0.0/zipalign" ]]; then packages+=('build-tools;37.0.0'); fi
           if [[ ! -d "$ANDROID_HOME/ndk/28.2.13676358" ]]; then packages+=('ndk;28.2.13676358'); fi
           if (( ${#packages[@]} )); then "$manager" --sdk_root="$ANDROID_HOME" "${packages[@]}"; fi
-          dotnet publish src/Android -c Release -o artifacts/apk \
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          python3 scripts/native_opus.py android-arm64 android-x64 --output artifacts/opus
+          dotnet publish src/Android -c Release -o artifacts/apk -p:ArsOpusRoot="$PWD/artifacts/opus" \
             -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AndroidNdkDirectory="$ANDROID_HOME/ndk/28.2.13676358" \
             -p:JavaSdkDirectory="$JAVA_HOME"
           python3 scripts/release.py android --apk-dir artifacts/apk

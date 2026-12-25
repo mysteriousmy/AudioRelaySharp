@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True
+import native_opus
 import upx_pack
 from release import (ARCH_PACKAGES, CABLE, CABLE_HASH, COMPATIBLE, DESKTOP_RIDS, EDITIONS,
                      MAC_MINIMUM, NAME, ROOT, VERSION, check_desktop_runtime, checksums, digest,
@@ -249,7 +250,9 @@ def verify(path, complete=False):
                              if k.startswith(web_root)})
         if path.suffix == ".apk":
             for abi, architecture in [("arm64-v8a", "arm64"), ("x86_64", "x64")]:
-                check_android_library(data[f"lib/{abi}/libRelay.Android.so"], architecture)
+                binary = data[f"lib/{abi}/libRelay.Android.so"]
+                check_android_library(binary, architecture)
+                native_opus.check_image(binary)
             require(not any(n.endswith(".dll") for n in data), "Unexpected managed Android DLL")
             require(any(n.endswith("/AudioRelaySharp.txt") for n in data), "Missing Android notices")
             return None
@@ -264,6 +267,7 @@ def verify(path, complete=False):
                 check_pe(data[prefix+name], 0xaa64 if arch == "arm64" else 0x8664)
             packed = data[prefix + "AudioRelaySharp.exe"]
             original = upx_pack.inspect_image(packed)
+            native_opus.check_image(original)
             check_pe(original, 0xaa64 if arch == "arm64" else 0x8664)
             check_desktop_runtime(original, compatible)
             require(hashlib.sha256(data[prefix+"datachannel.dll"]).hexdigest() == installers.RTC_DLL[arch],

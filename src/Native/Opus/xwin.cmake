@@ -1,0 +1,13 @@
+# Match the MSVC ABI used by scripts/cross-win.sh with ARS_WIN_LINKER=xwin.
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+set(CMAKE_C_COMPILER clang-cl)
+set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_RC_COMPILER llvm-rc)
+set(CMAKE_MT llvm-mt)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+set(CMAKE_C_FLAGS_INIT "-D_WIN32_WINNT=0x0601")
+foreach(dir crt/include sdk/include/ucrt sdk/include/um sdk/include/shared)
+  string(APPEND CMAKE_C_FLAGS_INIT " -imsvc\"$ENV{ARS_WINDOWS_SDK}/${dir}\"")
+endforeach()

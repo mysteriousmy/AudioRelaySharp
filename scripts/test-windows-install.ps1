@@ -48,6 +48,8 @@ try {
         # Verify the NativeAOT ZIP reader, runtime digest and setup file without requesting elevation.
         Invoke-CheckedProgram $program '--check-vb-cable'
     }
+    Invoke-CheckedProgram (Join-Path $expected 'AudioRelaySharp.exe') '--check-opus'
+    Invoke-CheckedProgram $program '--check-opus'
     Invoke-CheckedProgram $program '--check-local'
     Invoke-CheckedProgram $program '--check-rtc'
     Write-Host 'Verified installed files, native audio loopback and WebRTC configuration.'

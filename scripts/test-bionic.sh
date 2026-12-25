@@ -33,6 +33,7 @@ tar xf /packages/*.tar.gz
 runuser -u relaytest -- ./AudioRelaySharp-*-linux-*/AudioRelaySharp --check-local
 runuser -u relaytest -- /packages/*.AppImage --appimage-extract-and-run --check-local
 runuser -u relaytest -- audiorelaysharp --check-local
+runuser -u relaytest -- audiorelaysharp --check-opus
 if [[ -n "$1" ]]; then
   # Use 18.04's loader and libraries too. A recent host loader may require AVX.
   echo "Testing Compatible on $1"
