@@ -20,6 +20,8 @@ Packaging uses the official **UPX 5.3.1** for the Windows and Linux NativeAOT ex
 
 Keep the macOS universal binary intact for signing. Android verification checks both APK alignment and ELF load segments for 16 KiB pages. The web player uses Brotli with an uncompressed fallback.
 
+Windows, macOS and Android builds compile the pinned libopus source and link it into each NativeAOT binary. Package checks look for its version string in the unpacked Windows executable, each Mach-O slice and both Android libraries. Desktop smoke tests run `--check-opus` with a non-silent signal at all nine bitrates. The Linux runners install the system Opus library for this test. A development build that falls back to Concentus can pass `--check-local` but will fail `--check-opus`.
+
 ## Publish a version
 
 1. Update `Version` in `Directory.Build.props`, refresh `scripts/release-notes.md` and merge the changes into `main`. Keep the form `MAJOR.MINOR.PATCH` with minor and patch below 1000. Android version codes increase as `MAJOR × 1,000,000 + MINOR × 1,000 + PATCH`.

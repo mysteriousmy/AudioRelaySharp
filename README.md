@@ -182,6 +182,8 @@ In **Studio → Stream preferences**, open **Audio quality** for codecs. Choose 
 
 Opus uses variable bitrate. The lowest three tiers encode mono. At 10 kbps the minimum buffer is 40 ms. A hardware callback can also raise the effective minimum. Reconnect after changing codec or devices. Adjust the buffer while listening. Per-device settings override global defaults.
 
+On desktop and Android, open **Stream details** from the chart icon on a connection. Check the active codec and, when listening, compare your requested buffer with the playback target. **Buffer based on** explains when the audio device, packet duration or arrival pattern needs more headroom. Windows, macOS and Android releases include libopus 1.6.1. Linux prefers the system library and falls back to Concentus.
+
 <p>
   <img src="docs/images/en/quality.png" width="32%" alt="Codec choices">
   <img src="docs/images/en/buffers.png" width="32%" alt="Buffer presets">
@@ -214,6 +216,8 @@ dotnet run --project src/Desktop
 ```
 
 For distribution, build the browser once. Then run the command for your target OS. Use `python` in place of `python3` where applicable.
+
+Windows, macOS and Android packaging also needs CMake 3.22+ and a C compiler. Install Ninja for Android and Linux cross-builds. The script verifies and builds [libopus from source](docs/build.md#原生-opus) for each target architecture.
 
 ```sh
 dotnet workload install wasm-tools

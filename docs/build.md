@@ -19,6 +19,23 @@ dotnet run --project src/Desktop
 
 打包脚本使用 Python 3.10+ 标准库。默认输出到 `artifacts/release/`，只在本地构建。脚本为桌面包同时构建浏览器客户端。每次建议在同一工作区按顺序发布不同 RID，避免共享的中间产物互相覆盖。发布版本、推送标签、签名和失败恢复见[自动发布指南](releasing.md)。
 
+### 原生 Opus
+
+Windows、macOS 和 Android 的发行脚本从 Xiph 下载 libopus 1.6.1 源码并校验 SHA-256，用 CMake 3.22+ 编译各目标的静态库，再链接到 NativeAOT 程序。无需另装 Opus DLL。离线构建可设置 `ARS_OPUS_TARBALL` 指向官方 `opus-1.6.1.tar.gz`，仍会校验哈希。使用 Python 3.10 或 3.11 时请安装最新补丁以支持 `tarfile` 的安全解压过滤。
+
+- Windows 使用 Visual Studio C++ 工具和 Windows SDK。macOS 使用 Xcode 命令行工具。
+- Android 使用 Ninja 和 NDK 28.2.13676358，默认从 `$ANDROID_HOME/ndk/` 查找，也可以设置 `ANDROID_NDK_HOME` 指向该版本的目录。
+- Linux 交叉构建使用 Ninja、LLVM 的 `llvm-ar`、`llvm-ranlib`、`llvm-rc` 和项目还原的 Zig 工具链。Linux 本机发布沿用系统 `libopus.so.0`。
+
+使用 `scripts/release.py` 时会自动完成上述步骤。如需自行调用 `dotnet publish`，可以先执行以下命令。请将 `ArsOpusRoot` 设为包含各 RID 子目录的绝对路径。
+
+```sh
+python3 scripts/native_opus.py win-x64 --output artifacts/opus
+dotnet publish src/Desktop -c Release -r win-x64 -p:ArsOpusRoot="$PWD/artifacts/opus"
+```
+
+开发构建未指定 `ArsOpusRoot` 时，非 Linux 平台使用 Concentus。桌面程序的 `--check-opus` 会检查九个 Opus 档位的原生编码、解码和输出电平，若回退到 Concentus 则返回失败。`--check-local` 允许回退，同时显示实际使用的编解码器。
+
 ### Windows 和 Linux 的两套 NativeAOT 包
 
 从 0.3.3 起，`scripts/release.py` 在 Windows 或 Linux 构建机上打包这两个平台时，会按构建机选择 [UPX 5.3.1](https://github.com/upx/upx/releases/tag/v5.3.1)，将官方压缩包缓存到 `artifacts/tools/`。每次使用前都按 `scripts/upx_pack.py` 中的固定 SHA-256 校验。离线打包时可以先将相应的官方归档放到此目录。
@@ -136,8 +153,9 @@ NativeAOT 的编译目标由 RID 决定。.NET 编译器生成目标平台机器
 
 ```sh
 bash scripts/cross-win.sh
-dotnet publish src/Desktop -c Release -r osx-arm64 -o artifacts/osx-arm64
-dotnet publish src/Desktop -c Release -r osx-x64 -o artifacts/osx-x64
+python3 scripts/native_opus.py osx-arm64 osx-x64 --output artifacts/opus
+dotnet publish src/Desktop -c Release -r osx-arm64 -p:ArsOpusRoot="$PWD/artifacts/opus" -o artifacts/osx-arm64
+dotnet publish src/Desktop -c Release -r osx-x64 -p:ArsOpusRoot="$PWD/artifacts/opus" -o artifacts/osx-x64
 ```
 
 完整包还需要 `wasm-tools`。在 Linux 上准备 LLVM 的 `llvm-lipo`、Python 3.10+、curl、tar 和 sha256sum。Mac 脚本优先使用 PATH 中的 `rcodesign`。Linux x64 和 arm64 缺少该工具时，脚本从[项目发布页](https://github.com/indygreg/apple-platform-rs/releases/tag/apple-codesign%2F0.29.0)下载固定的 0.29.0 到临时目录，校验 SHA-256 后使用，退出时清理。
