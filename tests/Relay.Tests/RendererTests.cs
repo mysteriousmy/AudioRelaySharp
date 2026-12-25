@@ -103,7 +103,7 @@ public sealed class RendererTests
     }
 
     [TestMethod]
-    public void AndroidWaitsForWindowAndRecreatesOnlyTheTargetOnRotationAndResume()
+    public void AndroidResizesInPlaceAndRebindsOnlyWhenTheWindowChanges()
     {
         var gpu = new TestDevice("primary");
         using var renderer = new VulkanFirstRenderer(gpu, Unexpected);
@@ -129,21 +129,23 @@ public sealed class RendererTests
 
         target.Resize(new PixelSize(40, 80), 2);
         target.Render(DisplayList.Empty, redraw);
-        Assert.AreEqual(2, gpu.Created);
-        Assert.AreEqual(1, gpu.Released);
+        Assert.AreEqual(1, gpu.Created);
+        Assert.AreEqual(0, gpu.Released);
         Assert.IsNull(gpu.Damage);
         Assert.AreEqual(new PixelSize(40, 80), target.PixelSize);
+        target.Render(DisplayList.Empty, redraw);
+        Assert.AreEqual(damage, gpu.Damage);
 
         surface.ANativeWindow = 0;
         target.Render(DisplayList.Empty, redraw);
-        Assert.AreEqual(2, gpu.Released);
+        Assert.AreEqual(1, gpu.Released);
         Assert.IsFalse(target.LastFramePresented);
         surface.ANativeWindow = 2;
         target.Render(DisplayList.Empty, redraw);
         surface.ANativeWindow = 3;
         target.Render(DisplayList.Empty, redraw);
-        Assert.AreEqual(4, gpu.Created);
-        Assert.AreEqual(3, gpu.Released);
+        Assert.AreEqual(3, gpu.Created);
+        Assert.AreEqual(2, gpu.Released);
         Assert.IsFalse(gpu.Disposed);
     }
 

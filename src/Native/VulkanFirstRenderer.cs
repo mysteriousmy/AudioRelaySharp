@@ -139,17 +139,15 @@ internal sealed class VulkanFirstRenderer : RenderBackend
         backend.Dispose();
     }
 
-    // Android attaches the SurfaceView after the UI host has been created.
-    // Its old swapchain may still report the landscape extent after rotating
-    // back to portrait. Retain the GPU device, but bind a fresh target to the
-    // real window when its handle or pixel dimensions change.
+    // Defer device selection until SurfaceView attaches and keep the PixelCopy
+    // fallback. AwAUI now resizes the swapchain on the existing target.
     sealed class AndroidTarget(VulkanFirstRenderer owner, NativeSurface surface, IAndroidWindowSurface android) : RenderTarget
     {
         RenderTarget? target;
         nint window;
         PixelSize size = surface.Size;
         double scale = surface.Scale;
-        bool disposed;
+        bool disposed, fullRedraw;
 
         public override PixelSize PixelSize => size;
         public override double Scale => scale;
@@ -157,7 +155,7 @@ internal sealed class VulkanFirstRenderer : RenderBackend
 
         public override void Resize(PixelSize newSize, double newScale)
         {
-            if (newSize != size) Unbind();
+            if (newSize != size) fullRedraw = true;
             size = newSize;
             scale = newScale;
             target?.Resize(size, scale);
@@ -174,6 +172,11 @@ internal sealed class VulkanFirstRenderer : RenderBackend
                 window = handle;
                 target = owner.Bind(surface);
                 target.Resize(size, scale);
+                fullRedraw = true;
+            }
+            if (fullRedraw)
+            {
+                fullRedraw = false;
                 target.Render(content, new RenderOptions(options.ClearColor, visualSlots: options.VisualSlots));
                 return;
             }
