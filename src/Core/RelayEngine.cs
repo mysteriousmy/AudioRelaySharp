@@ -458,7 +458,7 @@ public sealed class RelayEngine : IDisposable
         }
 
         // Fresh timing and codec state on every transport, with the same local mixer.
-        var meter = link.Stats = new Meter(local.Codec) { Mix = mix };
+        var meter = link.Stats = new Meter(local) { Mix = mix };
         meter.Paused = Paused;
         using var transport = new UdpMedia(udp, new IPEndPoint(ip, other.Port), accepted.Session, accepted.Keys, server, meter);
         CryptographicOperations.ZeroMemory(accepted.Keys);

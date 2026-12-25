@@ -80,10 +80,13 @@ public interface IAudioBackend
 
 public sealed class PacketCodec : IDisposable
 {
-    readonly LinuxOpus? opus;
+    readonly NativeOpus? opus;
     readonly IOpusEncoder? encoder;
     readonly IOpusDecoder? decoder;
     readonly int frames;
+    public bool UsesNativeOpus => opus != null;
+    public string Backend => opus?.Version ?? (encoder != null || decoder != null ? "Concentus" : "PCM");
+
     public PacketCodec(EncodingMode mode, bool encode)
     {
         frames = mode.PacketSamples() / Audio.Channels;
@@ -91,7 +94,7 @@ public sealed class PacketCodec : IDisposable
         int bitrate = mode.Kbps() * 1000;
         bool voice = mode == EncodingMode.Opus10;
         var application = voice ? OpusApplication.OPUS_APPLICATION_VOIP : OpusApplication.OPUS_APPLICATION_RESTRICTED_LOWDELAY;
-        opus = LinuxOpus.TryCreate(encode, bitrate, application);
+        opus = NativeOpus.TryCreate(encode, bitrate, application);
         if (opus != null) return;
         if (encode)
         {
@@ -129,6 +132,8 @@ public sealed class PacketCodec : IDisposable
     public void Dispose() { opus?.Dispose(); encoder?.Dispose(); decoder?.Dispose(); }
 }
 
+public enum BufferConstraint { Requested, Adaptive, Device, Speech, Burst }
+
 // A fixed, bounded reorder window. Network arrivals and the media clock use separate threads.
 public sealed class Playout
 {
@@ -155,6 +160,7 @@ public sealed class Playout
     int Packets(int ms) => (ms + period - 1) / period;
     public long Missing, Late, Duplicates, Skipped, Received, Starvations;
     public int TargetMs { get; private set; }
+    public BufferConstraint Constraint { get; private set; }
     public int QueuedMs { get { lock (gate) return next < 0 ? 0 : (int)Math.Max(0, last - next + 1) * period; } }
 
     public void Push(long seq, ReadOnlySpan<byte> packet) => PushAt(seq, packet, Stopwatch.GetTimestamp());
@@ -285,15 +291,21 @@ public sealed class Playout
         lock (gate)
         {
             int target = bufferMs == 0 ? adaptive : Packets(Math.Clamp(bufferMs, 1, PlaybackBuffer.Maximum));
+            var constraint = bufferMs == 0 ? BufferConstraint.Adaptive : BufferConstraint.Requested;
             // Hardware may deliver 4096 frames (~17 packets) in a single callback.
             // Budget for a complete callback and tolerate one burst in either phase.
             devicePackets = Math.Clamp(devicePackets, 1, 24);
             int tolerance = Math.Max(burst, devicePackets);
-            target = Math.Max(target, devicePackets + (devicePackets > 1 ? 1 : 0));
+            int deviceFloor = devicePackets + (devicePackets > 1 ? 1 : 0);
+            if (deviceFloor > target) { target = deviceFloor; constraint = BufferConstraint.Device; }
             // A single 20 ms speech packet is exhausted before the next can
             // arrive on a jittery capture clock. Keep one packet in reserve.
-            if (period > Audio.PeriodMs) target = Math.Max(target, 2);
-            if (burst > 1) target = Math.Max(target, burst + 1 + reserve);
+            if (period > Audio.PeriodMs && target < 2) { target = 2; constraint = BufferConstraint.Speech; }
+            if (burst > 1 && burst + 1 + reserve > target)
+            {
+                target = burst + 1 + reserve;
+                constraint = BufferConstraint.Burst;
+            }
             bool trim = false;
             if (previousSetting >= 0 && bufferMs != previousSetting)
             {
@@ -302,6 +314,7 @@ public sealed class Playout
             }
             previousSetting = bufferMs;
             TargetMs = target * period;
+            Constraint = constraint;
             if (next < 0) return -1;
             long ahead = last - next + 1;
             if (!primed && ahead < target) return -1;

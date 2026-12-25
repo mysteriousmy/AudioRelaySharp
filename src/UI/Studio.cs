@@ -72,10 +72,13 @@ public sealed partial class Studio(StudioHost host) : Component
     Timer? timer;
     int pending, tab, tick, bufferDraft, connectionView;
     readonly float[] queueHistory = new float[96], rttHistory = new float[96];
+    Meter? chartMeter;
+    float chartLimit = 20;
     long chartSampleAt;
     const int ChartPeriod = 200;
     int lastFingerprint;
-    long lastFullUpdate;
+    long lastFullUpdate, lastMetric;
+    readonly List<Action> refreshMetrics = [];
     void Tab(int value)
     {
         tab = value;
@@ -95,6 +98,7 @@ public sealed partial class Studio(StudioHost host) : Component
                 if (value.Length == 0) backButton.BackRequested -= Back;
                 else if (currentPopup.Length == 0) backButton.BackRequested += Back;
             }
+            if (currentPopup == "stats") chartMeter = null;
             currentPopup = value;
         }
     }
@@ -153,8 +157,11 @@ public sealed partial class Studio(StudioHost host) : Component
                 if (sampled)
                 {
                     var m = editing!.Stats;
+                    if (m != chartMeter) ResetChart(m);
                     if (editing.Route?.Receive == true) Sample(queueHistory, m.Queue.QueuedMs);
                     Sample(rttHistory, m.Rtt);
+                    float max = Math.Max(queueHistory.Max(), rttHistory.Max());
+                    chartLimit = Math.Max(20f, MathF.Ceiling(max / 10) * 10);
                     chartSampleAt = now;
                 }
 
@@ -166,17 +173,34 @@ public sealed partial class Studio(StudioHost host) : Component
                 foreach (var item in Engine.Radar?.Devices ?? [])
                     fingerprint = HashCode.Combine(fingerprint, item.Device, item.Sends, item.Receives);
                 foreach (var l in links)
-                    fingerprint = HashCode.Combine(fingerprint, l, l.Connected, l.Phase, l.PairingCode, l.Error);
-                bool metrics = links.Length > 0 && tab != 2 && popup.Length == 0 && request == null;
-                if (sampled || finishedScan || fingerprint != lastFingerprint || now - lastFullUpdate >= (metrics ? 300 : 30000))
+                {
+                    var m = l.Stats;
+                    fingerprint = HashCode.Combine(fingerprint, l, l.Connected, l.Name, l.Phase, l.PairingCode, l.Error);
+                    fingerprint = HashCode.Combine(fingerprint, l.Route, m, m.RemoteGain != 100);
+                }
+                if (finishedScan || fingerprint != lastFingerprint || now - lastFullUpdate >= 30000)
                 {
                     lastFingerprint = fingerprint;
                     lastFullUpdate = now;
                     Invalidate();
                 }
+                else if (sampled || (popup.Length == 0 && request == null && now - lastMetric >= 300))
+                {
+                    lastMetric = now;
+                    foreach (var refresh in refreshMetrics) refresh();
+                }
             });
         }, null, 60, 100);
         Invalidate();
+    }
+
+    void ResetChart(Meter meter)
+    {
+        chartMeter = meter;
+        Array.Clear(queueHistory);
+        Array.Clear(rttHistory);
+        chartLimit = 20;
+        chartSampleAt = 0;
     }
 
     static void Sample(float[] samples, float value)
@@ -192,6 +216,8 @@ public sealed partial class Studio(StudioHost host) : Component
         updates = null;
         DetachTitleBar();
         motion.Dispose();
+        refreshMetrics.Clear();
+        chartMeter = null;
         if (backButton != null) backButton.BackRequested -= Back;
         backButton = null;
         FlushVolume();
@@ -303,6 +329,7 @@ public sealed partial class Studio(StudioHost host) : Component
 
     protected override Node Build()
     {
+        refreshMetrics.Clear();
         var cfg = C;
         var theme = StudioTheme.Find(cfg.Theme);
         motion.Begin(cfg.ReduceMotion, theme, cfg.Dark);
@@ -332,7 +359,11 @@ public sealed partial class Studio(StudioHost host) : Component
             case 1: Routing(body); break;
             case 2: Settings(body); break;
         }
-        if (request != null || popup.Length > 0) motion.Begin(cfg.ReduceMotion, theme, cfg.Dark);
+        if (request != null || popup.Length > 0)
+        {
+            refreshMetrics.Clear();
+            motion.Begin(cfg.ReduceMotion, theme, cfg.Dark);
+        }
         Node? overlay = request != null ? Pair(request) : popup switch
         {
             "stats" => StatsSheet(), "buffer" => BufferSheet(),

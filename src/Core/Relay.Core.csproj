@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(ArsOpusRoot)' != ''">
+    <DefineConstants>$(DefineConstants);ARS_BUNDLED_OPUS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Relay.Tests" />
     <PackageReference Include="Concentus" Version="2.2.3" />

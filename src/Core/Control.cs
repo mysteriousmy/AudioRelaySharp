@@ -72,7 +72,9 @@ internal sealed class Control(Link link, Stream tls, UdpMedia? udp)
     async Task WriteLoop(CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        while (await writes.Reader.WaitToReadAsync(token))
+        // Run completes the channel before cancelling its lifetime.
+        // Completion also wakes an empty reader during link shutdown.
+        while (await writes.Reader.WaitToReadAsync())
         {
             while (writes.Reader.TryRead(out var item))
             {

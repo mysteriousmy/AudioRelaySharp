@@ -60,6 +60,21 @@ internal sealed class ChannelMix
 
 public sealed class Meter(EncodingMode mode = EncodingMode.Pcm)
 {
+    // A pending link needs mixer state but has no negotiated direction yet.
+    // Prepare the active buffers before publishing a session to the network or
+    // opening a device. Standalone meters can still be used by individual transports.
+    AudioRing? capture, playback;
+    Playout? queue;
+    public Meter(Route route) : this(route.Codec)
+    {
+        if (route.Send) capture = new AudioRing();
+        if (route.Receive)
+        {
+            playback = new AudioRing();
+            queue = new Playout(route.Codec);
+        }
+    }
+
     internal ChannelMix Mix { get; init; } = new();
     public int Volume { get => Mix.Volume; set => Mix.Volume = value; }
     public int SendVolume { get => Mix.SendVolume; set => Mix.SendVolume = value; }
@@ -68,13 +83,15 @@ public sealed class Meter(EncodingMode mode = EncodingMode.Pcm)
     public bool MuteInput { get => Mix.MuteInput; set => Mix.MuteInput = value; }
     public volatile float Input, Output;
     public volatile int Rtt, Bitrate, BufferMs;
-    public volatile string Transport = "";
+    public volatile string Transport = "", CodecBackend = "";
     public volatile bool Paused;
     // Remote adjustments are per stream and can only attenuate local playback.
     public volatile int RemoteGain = 100;
     public long Sent, Received, LastAudio, Errors;
-    public readonly Playout Queue = new(mode);
-    public readonly AudioRing Capture = new(), Playback = new();
+    public Playout Queue => Volatile.Read(ref queue) ?? LazyInitializer.EnsureInitialized(ref queue, () => new Playout(mode));
+    public AudioRing Capture => LazyInitializer.EnsureInitialized(ref capture, static () => new AudioRing());
+    public AudioRing Playback => LazyInitializer.EnsureInitialized(ref playback, static () => new AudioRing());
+    public long DeviceSkips => (capture?.Skips ?? 0) + (playback?.Skips ?? 0);
     public readonly DriftCorrector Drift = new();
     public long Started { get; } = Environment.TickCount64;
     public bool HasAudio => LastAudio != 0 && Environment.TickCount64 - LastAudio < 1500;
@@ -104,7 +121,8 @@ public sealed class MediaPump : IDisposable
         {
             if (route.Send) capture = backend.Open(true, route.Source, peer, meter.Capture, fail);
             if (route.Receive) playback = backend.Open(false, route.Sink, peer, meter.Playback, fail);
-            worker = new Thread(Run) { Name = "ARS media", IsBackground = true };
+            string name = route.Send ? (route.Receive ? "ARS media duplex" : "ARS media Tx") : "ARS media Rx";
+            worker = new Thread(Run) { Name = name, IsBackground = true };
             worker.Start();
         }
         catch { playback?.Dispose(); capture?.Dispose(); throw; }
@@ -127,12 +145,24 @@ public sealed class MediaPump : IDisposable
         };
     }
 
+    // Only an idle, receive-only stream may use this delay. Keep a full
+    // device block plus 2 ms of scheduling headroom and recheck within 5 ms.
+    internal static int PlaybackWaitMs(int ready, int quantum)
+    {
+        int spareMs = (ready - quantum) / (Audio.Channels * (Audio.Rate / 1000));
+        return Math.Clamp(spareMs - 2, 1, Audio.PeriodMs);
+    }
+
     void Run()
     {
         try
         {
             using var enc = route.Send ? new PacketCodec(route.Codec, true) : null;
             using var dec = route.Receive ? new PacketCodec(route.Codec, false) : null;
+            meter.CodecBackend = enc?.Backend ?? dec?.Backend ?? "";
+            var input = route.Send ? meter.Capture : null;
+            var output = route.Receive ? meter.Playback : null;
+            var queue = route.Receive ? meter.Queue : null;
             int packetMs = route.Codec.PacketMs();
             int packetSamples = route.Codec.PacketSamples();
             Span<short> samples = stackalloc short[packetSamples];
@@ -146,10 +176,10 @@ public sealed class MediaPump : IDisposable
             while (!stopping)
             {
                 bool busy = false;
-                long received = Volatile.Read(ref meter.Queue.Received);
-                if (enc != null && meter.Capture.Count >= packetSamples)
+                long received = queue == null ? 0 : Volatile.Read(ref queue.Received);
+                if (enc != null && input != null && input.Count >= packetSamples)
                 {
-                    meter.Capture.Read(samples, Math.Max(Audio.Samples * 10, meter.Capture.WriteSize + packetSamples * 2));
+                    input.Read(samples, Math.Max(Audio.Samples * 10, input.WriteSize + packetSamples * 2));
                     Audio.Gain(samples, meter.MuteInput || meter.Paused ? 0 : meter.SendVolume);
                     meter.Input = Math.Max(Audio.Peak(samples), meter.Input * 0.94f);
                     int n = enc.Encode(samples, packet);
@@ -162,17 +192,17 @@ public sealed class MediaPump : IDisposable
                     }
                     busy = true;
                 }
-                int callbackSamples = meter.Playback.Quantum;
+                int callbackSamples = output?.Quantum ?? 0;
                 int quantum = Math.Clamp(callbackSamples, Audio.Samples, Audio.Samples * 24);
-                int ready = meter.Playback.Count;
+                int ready = output?.Count ?? 0;
                 // Decode ahead by one device block. Two 20 ms Opus packets plus
                 // drift correction would overflow the playback freshness limit.
-                if (dec != null && ready < quantum + Audio.Samples)
+                if (dec != null && output != null && queue != null && ready < quantum + Audio.Samples)
                 {
-                    long current = Volatile.Read(ref meter.Playback.Underruns);
-                    if (current != underruns) meter.Queue.Starved();
+                    long current = Volatile.Read(ref output.Underruns);
+                    if (current != underruns) queue.Starved();
                     underruns = current;
-                    int n = meter.Queue.Pop(packet, meter.BufferMs, ready < quantum,
+                    int n = queue.Pop(packet, meter.BufferMs, ready < quantum,
                         waitForPacket:true, devicePackets:(quantum + packetSamples - 1) / packetSamples);
                     if (n >= 0)
                     {
@@ -181,15 +211,15 @@ public sealed class MediaPump : IDisposable
                         { samples.Clear(); meter.Errors++; }
                         Audio.Gain(samples, meter.Mute || meter.Paused ? 0 : meter.Volume * meter.RemoteGain / 100);
                         meter.Output = Math.Max(Audio.Peak(samples), meter.Output * 0.94f);
-                        int target = meter.Queue.TargetMs;
+                        int target = queue.TargetMs;
                         int margin = RenderMarginFrames(target, callbackSamples);
                         int lead = firstOutput && target == Audio.PeriodMs ? margin * Audio.Channels : 0;
                         firstOutput = false;
                         adjusted[..lead].Clear();
-                        double delta = (meter.Queue.QueuedMs + packetMs - target) * (Audio.Rate / 1000)
+                        double delta = (queue.QueuedMs + packetMs - target) * (Audio.Rate / 1000)
                                      + (ready + lead) / Audio.Channels - margin;
                         int count = meter.Drift.Process(samples, adjusted[lead..], delta);
-                        meter.Playback.Write(adjusted[..(lead + count)]);
+                        output.Write(adjusted[..(lead + count)]);
                         bytes += n;
                         busy = true;
                     }
@@ -205,8 +235,10 @@ public sealed class MediaPump : IDisposable
                 if (!busy)
                 {
                     // A duplex worker still has to service capture every millisecond.
-                    if (dec != null && ready < quantum + Audio.Samples)
-                        meter.Queue.WaitForArrival(received, enc == null && ready < quantum ? packetMs : 1);
+                    if (queue != null && ready < quantum + Audio.Samples)
+                        queue.WaitForArrival(received, enc == null && ready < quantum ? packetMs : 1);
+                    else if (enc == null && queue != null)
+                        Thread.Sleep(PlaybackWaitMs(ready, quantum));
                     else Thread.Sleep(1);
                 }
             }

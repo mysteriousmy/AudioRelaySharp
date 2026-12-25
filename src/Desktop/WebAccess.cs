@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Buffers;
 using System.Net;
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
@@ -125,7 +126,8 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
         try
         {
             cancel.CancelAfter(12000);
-            async Task<int> Read(WebSocketMessageType type)
+            [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+            async ValueTask<int> Read(WebSocketMessageType type)
             {
                 int offset = 0;
                 while (true)
@@ -161,7 +163,8 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
             cancel.CancelAfter(55000);
             using var pending = CancellationTokenSource.CreateLinkedTokenSource(token);
             var decision = engine.Approve(new("浏览器",code,mode switch { "listen"=>"收听本机", "mic"=>"发送麦克风", _=>"双向传输" },ip), pending.Token);
-            var next = Read(WebSocketMessageType.Text);
+            // The pending handshake read is awaited in the decision and cleanup paths.
+            var next = Read(WebSocketMessageType.Text).AsTask();
             try
             {
                 if (await Task.WhenAny(decision,next) == next) return;
@@ -176,7 +179,7 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                 if (!next.IsCompleted) cancel.Cancel();
                 try { await next; } catch (Exception) { /* Cleanup after a canceled request. */ }
             }
-            var stats = link.Stats = new Meter(codec);
+            var stats = link.Stats = new Meter(route);
             using var rtc = new BrowserRtc(stats, codec);
             var offer = Encoding.UTF8.GetString(payload,0,n);
             string? answer = offer.StartsWith("v=0") ? await rtc.Answer(offer,token) : null;
@@ -240,7 +243,9 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
             {
                 try
                 {
-                    await foreach (var (block, queuedAt) in outbound.Reader.ReadAllAsync(token))
+                    // The reader's finally completes the channel before joining us.
+                    // Only the actual socket I/O needs a cancellation registration.
+                    await foreach (var (block, queuedAt) in outbound.Reader.ReadAllAsync())
                     {
                         try
                         {

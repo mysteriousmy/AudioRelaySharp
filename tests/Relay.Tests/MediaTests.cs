@@ -8,6 +8,62 @@ namespace RelayTests;
 public class MediaTests
 {
     [TestMethod]
+    public void PendingLinksHaveNoAudioBuffersAndActiveDirectionsArePreallocated()
+    {
+        var send = new Route("mic", "off", EncodingMode.Opus128, 10);
+        var receive = new Route("off", "speaker", EncodingMode.Opus10, 10);
+        _ = new Link("warmup", "warmup", false);
+        _ = new Meter(send);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var pending = new Link("id", "pending", false);
+        pending.Stats.Volume = 37;
+        long connected = GC.GetAllocatedBytesForCurrentThread();
+        var tx = new Meter(send) { Mix = pending.Stats.Mix };
+        long sent = GC.GetAllocatedBytesForCurrentThread();
+        var rx = new Meter(receive);
+        long prepared = GC.GetAllocatedBytesForCurrentThread();
+        _ = tx.Capture.Count + rx.Playback.Count + rx.Queue.QueuedMs + tx.DeviceSkips + rx.DeviceSkips;
+        long used = GC.GetAllocatedBytesForCurrentThread();
+        // Allow ample overhead but catch an extra 64 KiB ring or reorder window.
+        Assert.IsLessThan(8192L, connected - before);
+        Assert.IsLessThan(80 * 1024L, sent - connected);
+        Assert.IsLessThan(144 * 1024L, prepared - sent);
+        Assert.IsLessThan(8192L, used - prepared);
+        Assert.AreEqual(37, tx.Volume);
+        rx.Queue.Pop(new byte[Audio.Bytes], receive.BufferMs);
+        Assert.AreEqual(40, rx.Queue.TargetMs);
+        Assert.AreEqual(BufferConstraint.Speech, rx.Queue.Constraint);
+    }
+
+    [TestMethod]
+    public void BufferDetailsFollowTheCurrentLimiterWhenCallbackSizeChanges()
+    {
+        var queue = new Playout(EncodingMode.Opus128);
+        Span<byte> packet = stackalloc byte[Audio.Bytes];
+        queue.Pop(packet, 10, devicePackets: 18);
+        Assert.AreEqual(95, queue.TargetMs);
+        Assert.AreEqual(BufferConstraint.Device, queue.Constraint);
+        queue.Pop(packet, 10, devicePackets: 1);
+        Assert.AreEqual(10, queue.TargetMs);
+        Assert.AreEqual(BufferConstraint.Requested, queue.Constraint);
+        queue.Pop(packet, 0, devicePackets: 1);
+        Assert.AreEqual(BufferConstraint.Adaptive, queue.Constraint);
+    }
+
+    [TestMethod]
+    public void ReceiverWaitReservesADeviceBlockAndSchedulingTime()
+    {
+        const int ms = Audio.Rate / 1000 * Audio.Channels;
+        foreach (int quantum in new[] { Audio.Samples, 1024 * Audio.Channels, 4096 * Audio.Channels })
+        {
+            Assert.AreEqual(1, MediaPump.PlaybackWaitMs(quantum, quantum));
+            Assert.AreEqual(3, MediaPump.PlaybackWaitMs(quantum + 5 * ms, quantum));
+            Assert.AreEqual(4, MediaPump.PlaybackWaitMs(quantum + 7 * ms - 1, quantum));
+            Assert.AreEqual(5, MediaPump.PlaybackWaitMs(quantum + 20 * ms, quantum));
+        }
+    }
+
+    [TestMethod]
     [DataRow(EncodingMode.Opus10)]
     [DataRow(EncodingMode.Opus128)]
     [DataRow(EncodingMode.Opus450)]
@@ -150,6 +206,7 @@ public class MediaTests
             Deliver(batch);
             Deliver(batch);
             Assert.AreEqual((batch + 1) * 5, queue.TargetMs);
+            Assert.AreEqual(BufferConstraint.Burst, queue.Constraint);
             for (int i = 0; i < 410; i++) Deliver(1);
             Assert.AreEqual(10, queue.TargetMs, "The capture device returned to regular 5 ms callbacks");
         }

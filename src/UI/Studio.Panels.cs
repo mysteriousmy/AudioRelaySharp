@@ -8,6 +8,15 @@ namespace Relay;
 
 public sealed partial class Studio
 {
+    // Sample on the UI thread. State compares the raw value before running the
+    // formatter, so unchanged counters need neither a new string nor a layout.
+    AwAUI.UI.Text Metric<T>(Func<T> read, Func<T, string> format, string cls = "strong")
+    {
+        var value = new State<T>(read());
+        refreshMetrics.Add(() => value.Value = read());
+        return new AwAUI.UI.Text { Class = cls, BindContent = () => format(value.Value) };
+    }
+
     Node Session(Link link)
     {
         var m = link.Stats;
@@ -17,9 +26,7 @@ public sealed partial class Studio
             D("row", link.Connected ? B("",A.ChartLine,() =>
             {
                 editing = link;
-                Array.Clear(queueHistory);
-                Array.Clear(rttHistory);
-                chartSampleAt = 0;
+                ResetChart(link.Stats);
                 popup = "stats";
             },"square") : null, link.Connected && !link.Browser ? B("",A.SlidersHorizontal,() =>
             { editing = link; custom = C.Preferred(link.Identity, link.Incoming); popup = "route"; },"square") : null,
@@ -36,15 +43,18 @@ public sealed partial class Studio
             T(link.Browser ? "浏览器发起连接，由网页选择音质。" : link.Incoming ? "音质由对方选择" : "音质由本机选择", "quiet"),
             !link.Browser && C.Routes.ContainsKey(link.Identity) ? T("独立路由", "bright") : null));
         if (r.Receive && m.RemoteGain != 100)
-            card.Children.Add(T((C.English ? "Remote level · " : "远端音量 · ") + m.RemoteGain + "%", "quiet"));
+            card.Children.Add(Metric(() => m.RemoteGain,
+                v => (C.English ? "Remote level · " : "远端音量 · ") + v + "%", "quiet"));
         if (r.Send) card.Children.Add(Mix(true, r.Source, m));
         if (r.Receive) card.Children.Add(Mix(false, r.Sink, m));
-        Node Stat(string title, string value) => D("stack", T(title,"tiny"), T(value,"strong"));
+        Node Stat(string title, Node value) => D("stack", T(title,"tiny"), value);
         card.Children.Add(D("split wrap",
-            Stat("传输格式", $"{r.Codec.Label()} · {r.Codec.PacketMs()} ms"), Stat("控制往返",m.Rtt + " ms"), Stat("收发合计",m.Bitrate + " kbps"),
-            r.Receive ? Stat("排队", m.Queue.QueuedMs + " ms") : null,
-            r.Receive ? Stat("缺帧 / 迟到", $"{m.Queue.Missing} / {m.Queue.Late}") : null,
-            Stat("音频包 ↑ / ↓", $"{m.Sent} / {m.Received}")));
+            Stat("传输格式", T($"{r.Codec.Label()} · {r.Codec.PacketMs()} ms","strong")),
+            Stat("控制往返", Metric(() => m.Rtt, static v => v + " ms")),
+            Stat("收发合计", Metric(() => m.Bitrate, static v => v + " kbps")),
+            r.Receive ? Stat("排队", Metric(() => m.Queue.QueuedMs, static v => v + " ms")) : null,
+            r.Receive ? Stat("缺帧 / 迟到", Metric(() => (m.Queue.Missing, m.Queue.Late), static v => $"{v.Missing} / {v.Late}")) : null,
+            Stat("音频包 ↑ / ↓", Metric(() => (m.Sent, m.Received), static v => $"{v.Sent} / {v.Received}"))));
         return card;
     }
     Node Mix(bool send, string id, Meter m)
@@ -189,30 +199,43 @@ public sealed partial class Studio
     Node StatsSheet()
     {
         var link = editing!;
-        var m = link.Stats;
-        var q = m.Queue;
         if (!link.Connected) return Sheet("传输详情",T("连接已结束","quiet"));
+        var m = link.Stats;
+        if (m != chartMeter) ResetChart(m);
         bool web = link.Browser;
         bool receiving = link.Route?.Receive == true;
-        float max = Math.Max(receiving ? queueHistory.Max() : 0, rttHistory.Max());
-        float limit = Math.Max(20f, MathF.Ceiling(max / 10) * 10);
         var chart = motion.Canvas("chart", context =>
         {
             float shift = motion.Reduced ? 1 : Math.Clamp((Environment.TickCount64 - chartSampleAt) / (float)ChartPeriod, 0, 1);
-            StudioArt.DrawChart(context, receiving ? queueHistory : null, rttHistory, limit, shift, motion.Theme, motion.Dark);
+            StudioArt.DrawChart(context, receiving ? queueHistory : null, rttHistory, chartLimit, shift, motion.Theme, motion.Dark);
         });
+        Node Detail(string title, Node value) => D("split", T(title, "quiet"), value);
+        Node PlaybackDetails()
+        {
+            var q = m.Queue;
+            return D("detail",
+                Detail("网络抖动", Metric(() => Math.Round(q.JitterMs, 2), static v => $"{v:F2} ms")),
+                Detail("请求缓冲", Metric(() => m.BufferMs, v => v == 0 ? L("自动") : v + " ms")),
+                Detail("目标缓冲 / 峰值", Metric(() => (q.TargetMs, q.PeakQueueMs), static v => $"{v.TargetMs} / {v.PeakQueueMs} ms")),
+                Detail("缓冲依据", Metric(() => q.Constraint, v => L(v switch
+                {
+                    BufferConstraint.Adaptive => "自动调整", BufferConstraint.Device => "设备回调",
+                    BufferConstraint.Speech => "语音帧", BufferConstraint.Burst => "成批到达", _ => "按设置"
+                }))),
+                Detail("播放回调", Metric(() => m.Playback.Quantum / Audio.Channels, v => v == 0 ? "—" : v + L(" 帧"))),
+                Detail("缺帧 / 迟到 / 丢弃", Metric(() => (q.Missing, q.Late, q.Skipped), static v => $"{v.Missing} / {v.Late} / {v.Skipped}")),
+                Detail("重新缓冲", Metric(() => q.Starvations, static v => v.ToString())),
+                Detail("时钟补偿", Metric(() => Math.Round(m.Drift.Ppm), static v => $"{v:F0} ppm")),
+                OperatingSystem.IsAndroid() ? Detail("播放设备欠载", Metric(() => m.Playback.HardwareUnderruns, static v => v.ToString())) : null);
+        }
         return Sheet("传输详情",T(link.Name,"h3"),
-            D("split",T(L("往返 ") + m.Rtt + " ms","comparison"), receiving ? T(L("排队 ") + q.QueuedMs + " ms","bright") : null,T(limit + " ms","tiny")),
+            D("split", Metric(() => m.Rtt, v => L("往返 ") + v + " ms", "comparison"),
+                receiving ? Metric(() => m.Queue.QueuedMs, v => L("排队 ") + v + " ms", "bright") : null,
+                Metric(() => chartLimit, static v => v + " ms", "tiny")),
             chart,T("曲线展示最近约 19 秒。往返时间不包含设备和音频缓冲延迟。","quiet"),
-            link.Route?.Receive == true ? D("detail",
-                D("split",T("网络抖动","quiet"),T($"{q.JitterMs:F2} ms","strong")),
-                D("split",T("目标缓冲 / 峰值","quiet"),T($"{q.TargetMs} / {q.PeakQueueMs} ms","strong")),
-                D("split",T("缺帧 / 迟到 / 丢弃","quiet"),T($"{q.Missing} / {q.Late} / {q.Skipped}","strong")),
-                D("split",T("重新缓冲","quiet"),T(q.Starvations.ToString(),"strong")),
-                D("split",T("时钟补偿","quiet"),T($"{m.Drift.Ppm:F0} ppm","strong"))) : null,
-            OperatingSystem.IsAndroid() && link.Route?.Receive == true ?
-                D("split",T("播放设备欠载","quiet"),T(m.Playback.HardwareUnderruns.ToString(),"strong")) : null,
-            D("split",T("设备跳帧 / 传输错误","quiet"),T($"{m.Playback.Skips + m.Capture.Skips} / {m.Errors}","strong")),
+            Detail("编解码器", Metric(() => m.CodecBackend, static v => v.Length == 0 ? "—" : v)),
+            receiving ? PlaybackDetails() : null,
+            Detail("设备跳帧 / 传输错误", Metric(() => (m.DeviceSkips, m.Errors), static v => $"{v.DeviceSkips} / {v.Errors}")),
             !web && link.Route?.Send == true ? D("col",
                 D("split",T("远端播放音量","strong"),T(m.PeerGain + "%","bright")),
                 new AwAUI.Controls.Slider { Minimum=0,Maximum=100,Value=m.PeerGain,

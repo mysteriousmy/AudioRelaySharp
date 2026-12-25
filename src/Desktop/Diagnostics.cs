@@ -6,6 +6,34 @@ namespace Relay;
 
 internal static class Diagnostics
 {
+    // No device, network, profile or UI required. Fail a release check if a
+    // tier falls back to the factory or a linked codec produces only silence.
+    public static int OpusCheck()
+    {
+        Span<short> tone = stackalloc short[EncodingMode.Opus10.PacketSamples()];
+        Span<short> output = stackalloc short[tone.Length];
+        Span<byte> packet = stackalloc byte[Audio.Bytes];
+        for (int i = 0; i < tone.Length; i++)
+            tone[i] = (short)(Math.Sin(Math.PI * (i / Audio.Channels) / 24) * 12000);
+        foreach (var mode in AudioQuality.Choices)
+        {
+            if (mode == EncodingMode.Pcm) continue;
+            using var encoder = new PacketCodec(mode, true);
+            using var decoder = new PacketCodec(mode, false);
+            int samples = mode.PacketSamples();
+            float peak = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                int n = encoder.Encode(tone[..samples], packet);
+                decoder.Decode(packet[..n], output[..samples]);
+                peak = Math.Max(peak, Audio.Peak(output[..samples]));
+            }
+            Console.WriteLine($"{mode.Label()} · {encoder.Backend} / {decoder.Backend} · peak {peak:F3}");
+            if (!encoder.UsesNativeOpus || !decoder.UsesNativeOpus || peak < 0.01f) return 1;
+        }
+        return 0;
+    }
+
     // Exercise the published runtime, identity persistence, pairing and audio path with no LAN listener
     // and no physical recording or playback. Useful on a clean Mac without any virtual audio devices.
     sealed class LocalAudio : IAudioBackend, IDisposable
@@ -77,7 +105,7 @@ internal static class Diagnostics
                 }
             }
             double hz = crossings * 200.0 / Math.Max(1, audible);
-            Console.WriteLine($"Local audio · {session.Stats.Transport} · {session.Route?.Codec} · {audible} blocks · {hz:F2} Hz");
+            Console.WriteLine($"Local audio · {session.Stats.Transport} · {session.Route?.Codec} · {session.Stats.CodecBackend} · {audible} blocks · {hz:F2} Hz");
             return audible >= 100 && Math.Abs(hz - 1000) < 25 ? 0 : 1;
         }
         finally

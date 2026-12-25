@@ -59,6 +59,64 @@ public sealed class NetworkTests
     static DeviceSet Devices(RelayEngine e) => (DeviceSet)e.Backend;
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task BrowserWaitsForFragmentedMessagesAndExitsWithAnIdleWriter(bool approve)
+    {
+        var desktop = Make("desktop", true, approve);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var web = new WebAccess(desktop);
+        using var client = new TcpClient { NoDelay = true };
+        await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint, token);
+        using var server = await listener.AcceptTcpClientAsync(token);
+        using var browser = WebSocket.CreateFromStream(client.GetStream(), false, null, Timeout.InfiniteTimeSpan);
+        using var host = WebSocket.CreateFromStream(server.GetStream(), true, null, Timeout.InfiniteTimeSpan);
+        var context = new DefaultHttpContext { RequestAborted = token };
+        context.Connection.RemoteIpAddress = IPAddress.Loopback;
+        var session = web.Stream(context, host);
+        var buffer = new byte[128];
+
+        async Task Send(byte[] data, WebSocketMessageType type)
+        {
+            await browser.SendAsync(data.AsMemory(0, 1), type, false, token);
+            await browser.SendAsync(data.AsMemory(1), type, true, token);
+        }
+        async Task<string> Read()
+        {
+            var result = await browser.ReceiveAsync(buffer.AsMemory(), token);
+            Assert.AreEqual(WebSocketMessageType.Text, result.MessageType);
+            return Encoding.UTF8.GetString(buffer, 0, result.Count);
+        }
+
+        await Send("mic 128"u8.ToArray(), WebSocketMessageType.Text);
+        StringAssert.StartsWith(await Read(), "code ");
+        Assert.AreEqual(approve ? "approved" : "denied", await Read());
+        if (approve)
+        {
+            await Send("ws"u8.ToArray(), WebSocketMessageType.Text);
+            Assert.AreEqual("ws", await Read());
+            await Send("ws"u8.ToArray(), WebSocketMessageType.Text);
+            Assert.AreEqual("start ws", await Read());
+            byte[] ping = [255, 255, 255, 255];
+            for (int i = 0; i < 16; i++)
+            {
+                await Send(ping, WebSocketMessageType.Binary);
+                var echo = await browser.ReceiveAsync(buffer.AsMemory(), token);
+                Assert.AreEqual(WebSocketMessageType.Binary, echo.MessageType);
+                CollectionAssert.AreEqual(ping, buffer[..echo.Count]);
+            }
+            desktop.Links.Single().Disconnect();
+        }
+        await session.WaitAsync(token);
+        Assert.AreEqual(0, desktop.Links.Length);
+        Assert.AreEqual(approve ? 1 : 0, Devices(desktop).Opened);
+        Assert.AreEqual(Devices(desktop).Opened, Devices(desktop).Closed);
+    }
+
+    [TestMethod]
     public void PlaybackFailureWhileOpeningTheRouteReachesTheHost()
     {
         var desktop = Make("desktop", true);
