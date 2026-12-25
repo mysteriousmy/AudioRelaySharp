@@ -16,6 +16,10 @@ python3 scripts/check-release.py artifacts/preview --complete
 
 The final check uses the same revision of the repository, Python 3.10+, `readelf`, `dpkg-deb`, `bsdtar` and `unsquashfs`. Run it on Linux. Each successful platform job also retains its own files for a few days. The combined preview APK uses a disposable development certificate. A branch run of Release cannot access the production signing environment and never creates a GitHub Release or pushes to AUR.
 
+Packaging uses the official **UPX 5.3.1** for the Windows and Linux NativeAOT executable in each edition. `scripts/upx_pack.py` pins the tool archives by SHA-256 and checks the cache before use. `scripts/check-release.py` tests the compressed stream, unpacks a temporary copy and checks its architecture, runtime and platform requirements. The smoke tests run the packed programs. Installer stubs, third-party libraries and drivers retain their original packaging.
+
+Keep the macOS universal binary intact for signing. Android verification checks both APK alignment and ELF load segments for 16 KiB pages. The web player uses Brotli with an uncompressed fallback.
+
 ## Publish a version
 
 1. Update `Version` in `Directory.Build.props`, refresh `scripts/release-notes.md` and merge the changes into `main`. Keep the form `MAJOR.MINOR.PATCH` with minor and patch below 1000. Android version codes increase as `MAJOR × 1,000,000 + MINOR × 1,000 + PATCH`.

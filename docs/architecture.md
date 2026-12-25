@@ -66,11 +66,11 @@ Windows、Linux 和 Android 通过 `src/Native/VulkanFirstRenderer.cs` 共用选
 
 Windows 直接使用 [AwAUI 的 Vulkan 渲染目标](https://github.com/AwAUI/AwAUI/pull/159)。窗口绘制权、帧提交通知和回退时的清理由框架管理，应用不再重复通知。X11 的按钮和双击都调用 `Window.ToggleMaximize()`，由[框架同时请求水平和垂直最大化](https://github.com/AwAUI/AwAUI/pull/158)。应用等指针移动后才开始拖动，以免 Xfwm4 提前接管第二次点击。
 
-Linux 通过 [`UseClientSideWindowDecorations()`](https://github.com/AwAUI/AwAUI/issues/162) 声明应用自行绘制标题栏，由 AwAUI 0.3.10 创建并释放平台后端。即使合成器没有提供服务端窗口装饰，自动模式也优先连接原生 Wayland。连接不可用时可回退到 X11，显式指定的 `AWAUI_LINUX_BACKEND` 仍优先。
+Linux 通过 [`UseClientSideWindowDecorations()`](https://github.com/AwAUI/AwAUI/issues/162) 声明应用自行绘制标题栏，由 AwAUI 0.3.21 创建并释放平台后端。即使合成器没有提供服务端窗口装饰，自动模式也优先连接原生 Wayland。连接不可用时可回退到 X11，显式指定的 `AWAUI_LINUX_BACKEND` 仍优先。
 
 Vulkan 初始化失败时释放未使用的渲染目标和设备，Windows 尝试 Direct3D 11，Linux 和 Android 真机尝试 OpenGL ES。平台后端也无法启用 GPU，或已启用的 Vulkan 设备在运行中丢失时，由 AwAUI 切换到软件渲染。桌面端的手动选择见[构建说明](build.md)。
 
-Android 在 `SurfaceView` 提供有效的 `ANativeWindow` 后才绑定渲染目标。窗口句柄或像素尺寸改变时保留设备，重新创建渲染目标并完整重绘第一帧。部分模拟器即使成功提交 Vulkan 帧也会整屏空白。启动时通过 [Android PixelCopy](https://developer.android.com/reference/android/view/PixelCopy) 在内存中对应用自己的首个非空帧取 8 × 8 样本。仅当样本全白、全黑或全透明时才间隔 160 ms 复查，两次都异常才请求回退。队列尚无数据时允许重试一次，读取失败不算空白。检查不保存样本，也不会逐帧读回。
+Android 在 `SurfaceView` 提供有效的 `ANativeWindow` 后才绑定渲染目标。窗口句柄变化时保留设备并重新绑定目标。仅尺寸变化时由 [AwAUI 的 Vulkan 修复](https://github.com/AwAUI/AwAUI/pull/161) 调整现有目标，应用完整重绘第一帧。部分模拟器即使成功提交 Vulkan 帧也会整屏空白。启动时通过 [Android PixelCopy](https://developer.android.com/reference/android/view/PixelCopy) 在内存中对应用自己的首个非空帧取 8 × 8 样本。仅当样本全白、全黑或全透明时才间隔 160 ms 复查，两次都异常才请求回退。队列尚无数据时允许重试一次，读取失败不算空白。检查不保存样本，也不会逐帧读回。
 
 `ranchu` 或 `generic` 模拟器的 OpenGL ES 也可能黑屏，原生窗口软件提交还可能阻塞 UI 线程。因此这些模拟器在 Vulkan 不可用时直接使用 `AndroidBitmapRenderer`，把软件绘制结果写入可复用的 Android Bitmap，由系统视图合成器显示。
 
@@ -98,6 +98,14 @@ Android 在 `SurfaceView` 提供有效的 `ANativeWindow` 后才绑定渲染目�
 默认不录音到文件，不需要云端中继或登录。应用在本机保存名称、连接地址、选项、配对信息和私钥。Linux 通常位于 `~/.local/share/AudioRelaySharp`，Windows 位于 `%LOCALAPPDATA%\AudioRelaySharp`，macOS 位于 `~/Library/Application Support/AudioRelaySharp`，Android 使用应用私有目录。桌面可用 `ARS_PROFILE` 指定独立目录。不要分享 `identity.pfx`、`settings.json` 或含有真实地址和代码的调试日志。PFX 私钥由本机文件访问权限保护，未额外设置导出密码。该版本未经过独立安全审计。
 
 Windows 7 SP1 x64 使用当前账户的 CNG 软件密钥容器持有 P-256 私钥。`identity.cng` 只记录随机容器标识和公开证书。复制该文件无法迁移私钥。其他系统继续使用原有的 `identity.pfx`。Win7 的客户端和服务端显式选择 TLS 1.2，并限制离线证书查询的等待时间。原有配对码、公钥证明和证书指纹检查保持不变。
+
+## 软件更新和联网范围
+
+桌面和 Android 在主窗口可见且没有活动连接或待审批请求时，使用现有界面定时器检查是否到期。启动后先等 15 秒。检查成功后间隔 24 小时，失败后间隔一小时。手动操作可以立即发起检查。同一窗口只保留一个进行中的请求，关闭自动检查会取消后台请求。网页播放器默认只允许手动检查，自动检查的选择保存在当前来源的浏览器存储中。
+
+更新查询通过 HTTPS 访问 [GitHub 的正式版接口](https://api.github.com/repos/mysteriousmy/AudioRelaySharp/releases/latest)。请求不携带配对信息、音频、设备名称或本机应用版本。GitHub 可见来源 IP 和常规 HTTP 请求头。浏览器禁用来源页引用，仍可能发送跨域请求所需的 Origin。网络不可用时局域网音频仍可工作。
+
+客户端只接受非草稿、非预发布且标签格式为 `v主版本.次版本.修订号` 的结果，按数字比较版本。忽略只影响对应版本的首页提醒。下载入口固定为项目的 [Releases 页面](https://github.com/mysteriousmy/AudioRelaySharp/releases/latest)，不会使用响应里的任意网址，也不会自动下载或运行安装包。
 
 ## 限制
 

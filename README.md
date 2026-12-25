@@ -116,6 +116,16 @@ If automatic detection picks the wrong server, run `ARS_LINUX_AUDIO=pulse audior
 
 Download `SHA256SUMS` beside the assets from the same release. On Linux run `sha256sum --ignore-missing -c SHA256SUMS`. On macOS use `shasum -a 256 FILE`, or use `Get-FileHash FILE -Algorithm SHA256` in PowerShell. Compare the result for the exact filename. A matching digest checks file integrity. Code signing is a separate check.
 
+## Checking for updates
+
+Open **Settings → Updates → Check for updates** on desktop or Android. Automatic checks are on by default. The app waits at least 15 seconds after startup and checks while the window is visible and idle. After a successful check it waits 24 hours. If GitHub is unreachable it waits an hour before trying again. Manual checks work even when automatic checks are off.
+
+The **web player** has the same controls at the bottom of the page. Automatic checks start off and your choice applies to that site. To update a bundled web player, update the sharing computer and refresh the page.
+
+Checks contact GitHub over HTTPS for the latest stable release. GitHub can see the request's IP address. Audio, device names and pairing data stay out of the request. **View release** opens the downloads in your browser. You choose when to install. **Skip this version** hides that reminder and keeps the release available in Settings.
+
+Windows and Linux packages use UPX for the main executable in both editions. Some security tools may flag packed files. Verify downloads against the release's `SHA256SUMS`. For an unpacked executable, use a local `dotnet publish` build as described in the [build guide](docs/build.md).
+
 ## First connection
 
 ### Listen to your computer on a phone

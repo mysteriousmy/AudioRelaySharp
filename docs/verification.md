@@ -1,5 +1,17 @@
 # AudioRelaySharp verification · 验证记录
 
+## 0.3.3 Update checks and packaging · 更新检查与主程序压缩
+
+Both .NET 11 and .NET 10 passed 118 tests with the Mac interop fixture enabled. The 18 browser tests cover audio, transport and site preferences. The update tests cover version ordering, skipped releases, malformed responses, rate limiting, timeouts, cancellation and the retry schedule.
+
+| Local check / 本地验证 | Result / 结果 |
+| --- | --- |
+| Linux x64 | Both UPX-packed editions ran from the tarball, DEB and AppImage on Ubuntu 18.04. Each 8-second PulseAudio tone test received 1,830 of 1,830 packets with no rebuffer during the tone. The Compatible build also passed the local check under QEMU Penryn. |
+| WebAssembly | Chromium at 1060 × 872 and 390 × 760 loaded the player with and without HTTP Brotli. A simulated newer release produced a reminder on reload. Manual checking left automatic checks disabled. |
+| Android | On an Android 17 x86_64 emulator with 16 KiB pages, settings survived rotation and returning from the background. Manual and automatic checks reached GitHub. Both ABI checks rejected a test ELF with a 4 KiB load segment. |
+
+Windows 和 Linux 打包时对主程序执行 UPX 校验和解压检查，安装测试运行压缩后的程序。测试用 Android 包在强制压缩共享库后出现启动崩溃或 16 KiB 对齐问题，正式 APK 保留原始 NativeAOT 库。模拟器结果只覆盖该测试环境。网页的新版提示用模拟响应验证，查询时未发送引用页地址。
+
 ## 0.3.2 Windows microphone setup and AwAUI · 虚拟麦克风和窗口验证
 
 Both .NET 11 and .NET 10 passed 97 tests with the Mac interop fixture enabled. The browser suite passed 17 tests. These include VB-CABLE package validation, route selection and busy-device recovery. The app uses the published AwAUI 0.3.10 and AwA.Arc 0.3.4 packages.

@@ -13,13 +13,17 @@ dotnet run --project src/Desktop
 
 开发运行使用常规 .NET 构建。发布脚本对 Windows、Linux、macOS、Android 使用项目中启用的 `PublishAot`，Web 使用 `RunAOTCompilation`。所有版本都不要求终端用户另装 .NET。不要把浏览器的 WebAssembly AOT 与原生平台的 NativeAOT 混为同一工具链。[.NET WebAssembly 构建工具](https://learn.microsoft.com/aspnet/core/blazor/webassembly-build-tools-and-aot)和 [Native AOT 部署](https://learn.microsoft.com/dotnet/core/deploying/native-aot/)分别介绍两者。
 
-依赖版本固定在各项目和 `Directory.Build.props`。当前使用已发布的 AwAUI 0.3.10，配合 Arc.Core 0.3.4。未引入本地未发布 PR 快照。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
+依赖版本固定在各项目和 `Directory.Build.props`。当前使用 NuGet 正式版 AwAUI 0.3.21 和 AwAUI.Arc.Core 0.3.9。若要验证上游新修复，可将成套 AwAUI 包发布到本地 NuGet 源并覆盖 `AwVersion`，同时核对 Arc 版本，重新验证两种 Linux 后端和移动端。
 
 ## 生成可分发包
 
 打包脚本使用 Python 3.10+ 标准库。默认输出到 `artifacts/release/`，只在本地构建。脚本为桌面包同时构建浏览器客户端。每次建议在同一工作区按顺序发布不同 RID，避免共享的中间产物互相覆盖。发布版本、推送标签、签名和失败恢复见[自动发布指南](releasing.md)。
 
 ### Windows 和 Linux 的两套 NativeAOT 包
+
+从 0.3.3 起，`scripts/release.py` 在 Windows 或 Linux 构建机上打包这两个平台时，会按构建机选择 [UPX 5.3.1](https://github.com/upx/upx/releases/tag/v5.3.1)，将官方压缩包缓存到 `artifacts/tools/`。每次使用前都按 `scripts/upx_pack.py` 中的固定 SHA-256 校验。离线打包时可以先将相应的官方归档放到此目录。
+
+UPX 只处理打包目录中的 NativeAOT 主程序，所有安装格式复用该文件。Windows 图标、版本资源和重定位表保留。第三方 DLL、驱动和安装器外壳不经 UPX 处理。要获取未压缩的程序，可直接使用 `dotnet publish` 的输出，也可以对已校验的主程序副本运行 `upx -d`。macOS 通用包保持签名，网页使用 Brotli，Android 保留原生库的 16 KiB 对齐。
 
 从 0.3.1 开始，`linux-x64`、`linux-arm64`、`win-x64` 和 `win-arm64` 各有两个目标。常规版沿用根目录的 .NET 11 SDK。目标名加上 `-compatible` 时，脚本在 `scripts/compatible` 目录解析 SDK，使用 .NET 10.0.405 或同一 10.0.4xx 系列的较新补丁，并对 Desktop、UI、Core 统一传入 `-p:ArsCompatible=true`。两个版本的中间产物互相隔离。
 
@@ -156,7 +160,7 @@ python3 scripts/check-release.py
 
 ### Android
 
-需要 .NET Android 工作负载、JDK、Android SDK 37、匹配的 build-tools 与 NDK。0.3.2 使用 .NET SDK 11.0.101、.NET Android 37.2.31、JDK 21、build-tools 37.0.0 和 NDK 28.2.13676358 验证。若使用非默认安装路径，可用构建属性 `AndroidSdkDirectory`、`AndroidNdkDirectory` 和 `JavaSdkDirectory`。
+需要 .NET Android 工作负载、JDK、Android SDK 37、匹配的 build-tools 与 NDK。0.3.3 使用 .NET SDK 11.0.101、.NET Android 37.2.31、JDK 21、build-tools 37.0.0 和 NDK 28.2.13676358 验证。若使用非默认安装路径，可用构建属性 `AndroidSdkDirectory`、`AndroidNdkDirectory` 和 `JavaSdkDirectory`。
 
 ```sh
 dotnet workload install android
