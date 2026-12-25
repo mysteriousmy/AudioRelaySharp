@@ -17,7 +17,9 @@ else()
   set(OPUS_X86_PRESUME_AVX2 OFF CACHE BOOL "")
 endif()
 
-add_subdirectory("${ARS_OPUS_SOURCE}" opus EXCLUDE_FROM_ALL)
+# Keep the subproject in the generated Visual Studio solution. Building the
+# default target lets CMake resolve its nested opus/opus.vcxproj path.
+add_subdirectory("${ARS_OPUS_SOURCE}" opus)
 if(ARS_CPU STREQUAL "aarch64" AND HAVE_ARM_NEON_H)
   # On ARM64 NEON is baseline. With runtime dispatch disabled libopus 1.6.1
   # still guards its NEON prototypes behind these two feature macros.

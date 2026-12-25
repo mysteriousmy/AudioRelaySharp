@@ -100,7 +100,7 @@ def build(output: Path, *rids: str):
             subprocess.run(["cmake", "-S", ROOT / "src/Native/Opus", "-B", build_dir,
                             "-DCMAKE_BUILD_TYPE=Release", f"-DARS_OPUS_SOURCE={src}", f"-DARS_CPU={cpu}",
                             *toolchain(target, cpu)], check=True)
-            subprocess.run(["cmake", "--build", build_dir, "--config", "Release", "--target", "opus",
+            subprocess.run(["cmake", "--build", build_dir, "--config", "Release",
                             "--parallel", os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "4")], check=True)
             binary, = (p for p in (build_dir / "out").iterdir() if p.suffix in (".lib", ".a"))
             dest = output / rid
