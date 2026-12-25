@@ -45,6 +45,14 @@ public sealed class StudioApp(StudioHost host) : Application
         options.Size = new Size(1100, 744);
         options.MinWidth = 390;
         options.MinHeight = 520;
+        if (OperatingSystem.IsWindows() && Platform.Screens is { IsSupported: true } screens &&
+            screens.Primary.WorkingArea is { Width: > 0, Height: > 0 } work)
+        {
+            // WorkingArea already excludes the taskbar and accounts for DPI.
+            // Leave room for the frame so bottom navigation is visible on first launch.
+            options.Size = new Size(Math.Clamp(work.Width - 32, 390, options.Size.Width),
+                Math.Clamp(work.Height - 32, 520, options.Size.Height));
+        }
         if (Studio.CustomTitleBar)
         {
             options.Decorations = WindowDecorations.ExtendClientArea;

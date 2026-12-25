@@ -2,11 +2,13 @@
 
 - **Settings → Updates** shows the installed version and checks GitHub for a new stable release. Desktop and Android check once a day while idle. The web player offers the same controls at the bottom of the page, with automatic checks off by default.
 - **View release** opens the download page. You choose when to install. **Skip this version** silences just that reminder.
+- On small Windows displays the initial window fits the work area so you can reach Settings without maximizing it.
 - Both editions of Windows and Linux now pack the x64 and ARM64 main programs with **UPX 5.3.1**. The APK keeps its 16 KiB page alignment. macOS keeps its signed universal app. The web player uses Brotli.
 - Updated to **AwAUI 0.3.21** and **AwAUI.Arc.Core 0.3.9**. Android uses the upstream Vulkan resize handling when you rotate the screen.
 
 - **设置 → 软件更新** 可查看当前版本、手动检查 GitHub 正式版。桌面和 Android 默认每天在空闲时检查一次。网页播放器的开关在页面底部，默认关闭。
 - 点「查看新版」打开下载页，自行选择安装时间。点「忽略此版本」只关闭该版本的提醒。
+- Windows 首次打开窗口时会根据屏幕可用空间调整大小，小屏幕上也能直接点到底部的「设置」。
 - Windows 和 Linux 的 x64、ARM64 常规版与兼容版均采用 **UPX 5.3.1** 压缩主程序。Android 保留 16 KiB 内存页对齐，macOS 保留通用程序签名，网页继续使用 Brotli。
 - 升级到 **AwAUI 0.3.21** 和 **AwAUI.Arc.Core 0.3.9**，Android 旋转屏幕时使用上游的 Vulkan 尺寸调整逻辑。
 

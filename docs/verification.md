@@ -6,6 +6,8 @@ Both .NET 11 and .NET 10 passed 118 tests with the Mac interop fixture enabled. 
 
 | Local check / 本地验证 | Result / 结果 |
 | --- | --- |
+| Windows 7 SP1 x64 | In [pre-release builds](https://github.com/mysteriousmy/AudioRelaySharp/actions/runs/51722763844), both Standard on QEMU Nehalem and Compatible on Penryn passed installation, file comparison with the ZIP, local Opus, VB-CABLE archive validation, WASAPI loopback and uninstall. These offline Windows 7 guests use a virtual HDA device and the November 19 test clock. |
+| Linux graphics and audio | The packed x64 app rendered via Vulkan on a Radeon RX 9070 XT in isolated Wayland and X11 sessions. A separate Wayland resize test used Mesa lavapipe. A private 60-second PipeWire loopback received all 12,229 packets with no rebuffer during the tone. |
 | Linux x64 | Both UPX-packed editions ran from the tarball, DEB and AppImage on Ubuntu 18.04. Each 8-second PulseAudio tone test received 1,830 of 1,830 packets with no rebuffer during the tone. The Compatible build also passed the local check under QEMU Penryn. |
 | WebAssembly | Chromium at 1060 × 872 and 390 × 760 loaded the player with and without HTTP Brotli. A simulated newer release produced a reminder on reload. Manual checking left automatic checks disabled. |
 | Android | On an Android 17 x86_64 emulator with 16 KiB pages, settings survived rotation and returning from the background. Manual and automatic checks reached GitHub. Both ABI checks rejected a test ELF with a 4 KiB load segment. |
