@@ -249,6 +249,7 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
                     {
                         try
                         {
+                            if (ws.State == WebSocketState.CloseReceived) return;
                             // Keep the four-byte control echo even if media was stale.
                             if (block.Count == 4 || Environment.TickCount64 - queuedAt <= 30)
                                 await ws.SendAsync(block.AsMemory(), WebSocketMessageType.Binary, true, token);
@@ -285,7 +286,10 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
             {
                 rtc.Receiving = false;
                 outbound.Writer.TryComplete();
-                cancel.Cancel();
+                // Cancelling an in-flight send aborts the socket. On peer close,
+                // give that send a bounded chance to finish before replying.
+                if (ws.State == WebSocketState.CloseReceived) cancel.CancelAfter(700);
+                else cancel.Cancel();
                 await sending;
                 while (outbound.Reader.TryRead(out var leftover)) ArrayPool<byte>.Shared.Return(leftover.Block.Array!,clearArray:true);
             }
@@ -294,7 +298,7 @@ internal sealed class WebAccess(RelayEngine engine) : IDisposable
         catch (Exception ex) { link.Error = ex.Message; }
         finally
         {
-            if (ws.State == WebSocketState.Open)
+            if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
             {
                 using var t = new CancellationTokenSource(700);
                 try { await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,"closed",t.Token); }

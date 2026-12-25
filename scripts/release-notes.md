@@ -1,12 +1,12 @@
 ## Lighter audio streaming and clearer buffer diagnostics · 降低音频传输开销，看清实际缓冲
 
 - Windows, macOS and Android now include **libopus 1.6.1**. All nine Opus bitrates use the native codec. Linux keeps using the system library when available.
-- Each connection reserves audio buffers only for the directions you use. TCP and browser WebSocket transfers also allocate less memory during playback.
+- Each connection reserves audio buffers only for the directions you use. TCP and browser WebSocket transfers allocate less memory during playback. The desktop now acknowledges browser-initiated WebSocket disconnects.
 - Live meters update in place. Open **Stream details** on desktop or Android to see the active codec, your requested buffer, the actual target and what limits it.
 - When enough audio is ready to play, the receive-only thread wakes less often. The defaults stay at **Opus 128 kbps** and **Movies & games · 10 ms**.
 
 - Windows、macOS 和 Android 内置 **libopus 1.6.1**，九档 Opus 均使用原生编解码。Linux 继续优先使用系统库。
-- 连接按实际收发方向准备缓冲，减少仅收听、仅发送时的内存占用。TCP 和浏览器 WebSocket 传输也减少了播放期间的内存分配。
+- 连接按实际收发方向准备缓冲，减少仅收听、仅发送时的内存占用。TCP 和浏览器 WebSocket 传输减少了播放期间的内存分配。浏览器主动断开时，桌面端会正确回发关闭确认。
 - 传输台局部刷新实时数据。在桌面或 Android 上点击曲线图标，打开「传输详情」，即可查看编解码器、请求缓冲、实际目标，以及影响目标的因素。
 - 仅收听时，已解码音频充足就减少播放线程唤醒。默认值仍为 **Opus 128 kbps** 和 **电影游戏 · 10 ms**。
 

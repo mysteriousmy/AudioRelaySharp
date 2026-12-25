@@ -2,7 +2,7 @@
 
 ## 0.3.4 Streaming overhead and playback diagnostics · 传输开销与播放诊断
 
-Local pre-release measurements used 48 kHz synthetic audio and the default 128 kbps Opus mode. The comparison build was [0.3.3](https://github.com/mysteriousmy/AudioRelaySharp/tree/81706739c60841cbcf50718653153cfd93226a85). Each row has a different scope. Allocation counts measure managed allocations, not resident memory. Thread switches do not measure battery life.
+The .NET 11 and .NET 10 suites each passed 127 tests with the Mac interop fixture enabled. All 18 browser tests passed. Local pre-release measurements used 48 kHz synthetic audio and the default 128 kbps Opus mode unless specified. The comparison build was [0.3.3](https://github.com/mysteriousmy/AudioRelaySharp/tree/81706739c60841cbcf50718653153cfd93226a85). Each row has a different scope. Allocation counts measure managed allocations, not resident memory. Thread switches do not measure battery life.
 
 | Check | Observations |
 | --- | --- |
@@ -11,7 +11,8 @@ Local pre-release measurements used 48 kHz synthetic audio and the default 128 k
 | Live UI on X11 | In a software-rendered window with four simulated connections, managed allocations fell from 985 to 721 KiB/s at 60 FPS. Opening the live chart, changing language and reconnecting were checked separately. |
 | Private PipeWire loopback | With 128-frame callbacks and a 10 ms buffer, voluntary switches on the receive thread fell from about 1,054/s to 235/s in a 35 s sample. A 180 s run delivered 36,230/36,230 packets without rebuffering. A separate 80 s run delivered 16,230/16,230 packets with three rebuffer events. |
 | Windows 7 SP1 x64 | QEMU Nehalem (Standard) and Penryn (Compatible) passed all nine native Opus bitrates and local playback with UPX-packed cross-builds. |
-| Android 17 emulator | On x86_64 with 16 KiB pages, checked libopus, UDP, TCP via ADB, rotation, reconnect and live statistics. Some runs rebuffered, particularly at TCP startup. No physical Android device or battery measurement was involved. |
+| Local HTTPS and WebSocket | A NativeAOT test client verified the server certificate, loaded the Brotli player and sent fragmented messages over TLS. Across .NET 11 and 10, 18 listening, microphone and duplex sessions delivered all 10,800 audio packets in sequence using Opus 10, Opus 128 and PCM. All client close handshakes completed and released the session. |
+| Android 17 emulator | On x86_64 with 16 KiB pages, checked libopus, UDP, TCP via ADB, rotation, reconnect and live statistics. Some runs rebuffered, particularly at TCP startup. Repeated reinstalls with SwiftShader produced intermittent visual corruption on both 0.3.3 and 0.3.4. No physical Android device or battery measurement was involved. |
 
 测试使用合成音频。默认档在本机减少了托管内存分配和接收线程切换，5 ms 极低缓冲时仍会更频繁地检查播放余量。模拟器和隔离回环中仍观察到重新缓冲。实际延迟、耗电与系统调度、硬件驱动及网络相关。
 

@@ -59,9 +59,10 @@ public sealed class NetworkTests
     static DeviceSet Devices(RelayEngine e) => (DeviceSet)e.Backend;
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task BrowserWaitsForFragmentedMessagesAndExitsWithAnIdleWriter(bool approve)
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public async Task BrowserWaitsForFragmentedMessagesAndExitsWithAnIdleWriter(bool approve, bool closeFromBrowser)
     {
         var desktop = Make("desktop", true, approve);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -108,9 +109,19 @@ public sealed class NetworkTests
                 Assert.AreEqual(WebSocketMessageType.Binary, echo.MessageType);
                 CollectionAssert.AreEqual(ping, buffer[..echo.Count]);
             }
-            desktop.Links.Single().Disconnect();
+            if (closeFromBrowser)
+                await browser.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "done", token);
+            else
+                desktop.Links.Single().Disconnect();
         }
         await session.WaitAsync(token);
+        if (closeFromBrowser)
+        {
+            Assert.AreEqual(WebSocketState.Closed, host.State);
+            var close = await browser.ReceiveAsync(buffer.AsMemory(), token);
+            Assert.AreEqual(WebSocketMessageType.Close, close.MessageType);
+            Assert.AreEqual(WebSocketCloseStatus.NormalClosure, browser.CloseStatus);
+        }
         Assert.AreEqual(0, desktop.Links.Length);
         Assert.AreEqual(approve ? 1 : 0, Devices(desktop).Opened);
         Assert.AreEqual(Devices(desktop).Opened, Devices(desktop).Closed);
