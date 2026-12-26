@@ -4,6 +4,15 @@
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
+<h3 align="center">📖 <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Home">User guide</a> · <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/中文使用教程">中文使用教程</a></h3>
+
+<p align="center">
+  Phone as a microphone · <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Use-an-Android-phone-as-a-PC-microphone">Android app</a> / <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Use-a-phone-as-a-microphone-without-an-app">Browser</a><br>
+  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Listen-to-computer-audio-on-a-phone">Listen on a phone</a> ·
+  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Two-way-audio-without-echo">Stop hearing yourself</a> ·
+  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Troubleshooting">Troubleshooting</a>
+</p>
+
 <p align="center">
   <a href="https://github.com/mysteriousmy/AudioRelaySharp/releases/latest">Download</a> ·
   <a href="#installation">Install</a> · <a href="#first-connection">First connection</a> ·
@@ -156,6 +165,8 @@ On the computer, choose a **Receive on** device under **When others connect**, t
 | macOS | An installed virtual device such as [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) | The same virtual device |
 
 On Windows, setup refreshes the device list and selects **CABLE In 16 Ch** for incoming connections when available. Older drivers may expose only **CABLE Input**. In that case your route stays unchanged. See the [VB-CABLE guide](docs/VB-CABLE.md) for existing cables and device conflicts. To stop recording, disconnect the stream or stop sharing from the Android notification.
+
+**Hearing yourself in headphones connected to your phone?** On the computer, mute only **Send** for that phone. Keep **Receive** on. If the echo stops, check which playback device the computer sends back. [Follow the two-way audio guide](https://github.com/mysteriousmy/AudioRelaySharp/wiki/Two-way-audio-without-echo).
 
 ### Send different apps to different devices
 
