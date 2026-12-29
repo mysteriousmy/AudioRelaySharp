@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
@@ -30,11 +32,26 @@ public sealed class LocalControl : IDisposable
             $"{Encoding.UTF8.GetString(edition)} · {mode} {Environment.Version} · {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
     }
 
-    public static string? AppImage => OperatingSystem.IsLinux() &&
-        Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } mount &&
-        AppContext.BaseDirectory.StartsWith(mount.TrimEnd('/') + "/", StringComparison.Ordinal) &&
-        Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image && Path.IsPathFullyQualified(image)
-        ? image : null;
+    public static Process? StartCompanion(ProcessStartInfo info)
+    {
+        // A separate AppImage invocation keeps its mount alive after the parent
+        // exits. An external launcher can also mount a non-executable image or
+        // expose just its AppDir. In that case run the packaged sibling directly.
+        if (OperatingSystem.IsLinux() &&
+            Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } mount &&
+            AppContext.BaseDirectory.StartsWith(mount.TrimEnd('/') + "/", StringComparison.Ordinal) &&
+            Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image && Path.IsPathFullyQualified(image))
+        {
+            var sibling = info.FileName;
+            info.FileName = image;
+            try { return Process.Start(info); }
+            catch (Win32Exception e) when (e.NativeErrorCode is 2 or 8 or 13) // ENOENT, ENOEXEC, EACCES
+            {
+                info.FileName = sibling;
+            }
+        }
+        return Process.Start(info);
+    }
 
     public static string WindowEndpoint(string profile) => Endpoint(profile) + "-window";
 

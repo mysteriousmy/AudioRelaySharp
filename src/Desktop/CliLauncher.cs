@@ -10,16 +10,14 @@ internal static partial class CliLauncher
 
     public static void StartService()
     {
-        // A second AppImage invocation retains its own mount (and Web assets)
-        // if the user leaves the service running after exiting the window.
-        var path = LocalControl.AppImage ?? Exe;
+        var path = Exe;
         if (!File.Exists(path)) throw new FileNotFoundException("未找到音频服务程序。请完整解压安装包，将窗口程序和 audiorelaysharp-cli 放在同一目录。");
         var info = new ProcessStartInfo(path)
         {
             ArgumentList = { "--window-service" }, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        using var child = Process.Start(info) ?? throw new IOException("Cannot start audiorelaysharp-cli.");
+        using var child = LocalControl.StartCompanion(info) ?? throw new IOException("Cannot start audiorelaysharp-cli.");
     }
 
     public static int Forward(string[] args)

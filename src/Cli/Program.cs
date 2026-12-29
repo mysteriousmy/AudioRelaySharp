@@ -232,10 +232,10 @@ static void OpenWindow()
         string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")) &&
         string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_SOCKET")))
         throw new InvalidOperationException("This session has no display. Use tui or run gui in a graphical session.");
-    string exe = LocalControl.AppImage ?? Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "AudioRelaySharp.exe" : "AudioRelaySharp");
+    string exe = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "AudioRelaySharp.exe" : "AudioRelaySharp");
     // Keep a long-lived window from holding a caller's pipes open after
     // 'gui' returns, including when invoked by a script capturing output.
-    using var window = Process.Start(new ProcessStartInfo(exe)
+    using var window = LocalControl.StartCompanion(new ProcessStartInfo(exe)
     {
         UseShellExecute = false, CreateNoWindow = true,
         RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true

@@ -116,6 +116,16 @@ def config(name, value):
 
 
 def x11():
+    # External runtimes such as AppImageHub can mount a read-only download.
+    # Launch the service from the mounted directory without changing its permissions.
+    image = root / "BeingTested.AppImage"
+    image.touch(mode=0o644)
+    pid = launch(dict(os.environ, APPDIR=str(gui.parent), APPIMAGE=str(image)))
+    close()
+    wait(lambda: gone(pid), "AppDir service shutdown")
+    assert not os.access(image, os.X_OK)
+    print("Externally mounted AppImage started its bundled service")
+
     # Record actual picker scans without replacing the private PipeWire graph.
     probe = root / "pw-dump"
     scanned = root / "device-scan"
@@ -183,7 +193,9 @@ def x11():
 
 def terminal_window():
     global window
-    with sp.Popen([cli, "serve"], stdin=sp.DEVNULL) as service:
+    # A launcher can also release its copy of the original file after mounting it.
+    env = dict(os.environ, APPDIR=str(gui.parent), APPIMAGE=str(root / "removed.AppImage"))
+    with sp.Popen([cli, "serve"], env=env, stdin=sp.DEVNULL) as service:
         try:
             assert state()["processId"] == service.pid
             # Waiting for captured output must finish while the window is open.
