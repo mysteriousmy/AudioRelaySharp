@@ -78,7 +78,9 @@ On Linux, check `grep -m1 '^flags' /proc/cpuinfo` for `cx16` on older x64 machin
 | Arch Linux and derivatives | `audiorelaysharp-bin-…-x86_64.pkg.tar.zst` or `…-aarch64.pkg.tar.zst` | Download the package from Releases and [install with pacman](docs/aur.md#install-on-arch-linux). |
 | Other Linux distributions | `linux-x64.AppImage` or `linux-arm64.AppImage` | Make the file executable and run it. The matching `.tar.gz` is also available. |
 | macOS 15 or newer | `osx-universal.dmg` or `osx-universal.zip` | Open the disk image and drag the app to Applications, or extract the entire app bundle. One build covers Apple Silicon and Intel. |
-| Android 8 or newer | `android.apk` | Install on an arm64-v8a or x86_64 device. Grant microphone permission only when sending your mic. |
+| Android 8+ · ARM64 | `android.apk` | Choose this for most phones and tablets (`arm64-v8a`). Grant microphone permission only when sending your mic. |
+| Android 8+ · ARM32 | `android-arm32.apk` | For devices running 32-bit Android on ARMv7 with NEON (`armeabi-v7a`), including some phones with a 64-bit chip. |
+| Android 8+ · x86_64 | `android-x86_64.apk` | For Intel/AMD Android devices and x86_64 emulators. When upgrading from the old combined APK, download this file manually once. |
 | Web browser | Included in each desktop package | Choose **Web player** on the computer. `web.zip` is the matching static client for a desktop server. |
 | Developers | `source.zip` | Includes the source, fonts, build scripts and GitHub Actions workflows. |
 
@@ -257,7 +259,7 @@ python3 scripts/release.py osx-universal --installers --web-dir artifacts/browse
 
 # Android, with JDK, Android SDK 37 and NDK 28.2.13676358
 dotnet workload install android --version 11.0.100.1
-python3 scripts/release.py android
+python3 scripts/release.py android android-arm32 android-x86_64
 
 python3 scripts/check-release.py
 ```

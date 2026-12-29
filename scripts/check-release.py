@@ -15,8 +15,8 @@ from pathlib import Path, PurePosixPath
 sys.dont_write_bytecode = True
 import native_opus
 import upx_pack
-from release import (ARCH_PACKAGES, CABLE, CABLE_HASH, COMPATIBLE, DESKTOP_RIDS, EDITIONS,
-                     MAC_MINIMUM, NAME, ROOT, VERSION, check_desktop_runtime, checksums, digest,
+from release import (ANDROID_TARGETS, ARCH_PACKAGES, CABLE, CABLE_HASH, COMPATIBLE, DESKTOP_RIDS, EDITIONS,
+                     MAC_MINIMUM, NAME, ROOT, VERSION, android_library, check_desktop_runtime, checksums, digest,
                      installers, macos, release_files, source_files)
 
 
@@ -110,8 +110,11 @@ def check_glibc(data):
 
 
 def check_elf(data, arch):
-    require(data.startswith(b"\x7fELF\x02\x01"), "Expected little-endian ELF64")
-    require(struct.unpack_from("<H", data, 18)[0] == {"arm64": 183, "x64": 62}[arch],
+    if arch == "arm":
+        require(len(data) >= 52 and data.startswith(b"\x7fELF\x01\x01"), "Expected little-endian ELF32")
+    else:
+        require(len(data) >= 64 and data.startswith(b"\x7fELF\x02\x01"), "Expected little-endian ELF64")
+    require(struct.unpack_from("<H", data, 18)[0] == {"arm": 40, "arm64": 183, "x64": 62}[arch],
             "Wrong ELF CPU architecture")
 
 
@@ -119,19 +122,25 @@ def check_android_library(data, arch):
     # zipalign checks offsets inside the APK. Android's loader also requires
     # every ELF PT_LOAD segment to be mappable on 16 KiB pages.
     check_elf(data, arch)
-    table, = struct.unpack_from("<Q", data, 32)
-    stride, count = struct.unpack_from("<HH", data, 54)
-    require(stride >= 56 and table + stride * count <= len(data), "Invalid ELF program headers")
+    require(struct.unpack_from("<H", data, 16)[0] == 3, "Expected an Android shared object")
+    # p_flags follows p_type only in ELF64. Read p_type, p_offset, p_vaddr and p_align.
+    if arch == "arm":
+        table, = struct.unpack_from("<I", data, 28)
+        stride, count = struct.unpack_from("<HH", data, 42)
+        segment = struct.Struct("<III16xI")
+    else:
+        table, = struct.unpack_from("<Q", data, 32)
+        stride, count = struct.unpack_from("<HH", data, 54)
+        segment = struct.Struct("<I4xQQ24xQ")
+    require(stride >= segment.size and table + stride * count <= len(data), "Invalid ELF program headers")
     pagesize = 16384
     found = False
     for index in range(count):
-        header = table + index * stride
-        if struct.unpack_from("<I", data, header)[0] != 1:
+        kind, offset, address, alignment = segment.unpack_from(data, table + index * stride)
+        if kind != 1:
             continue
         found = True
-        offset, address = struct.unpack_from("<QQ", data, header + 8)
-        alignment, = struct.unpack_from("<Q", data, header + 48)
-        require(alignment >= pagesize and (address - offset) % pagesize == 0,
+        require(alignment >= pagesize and (alignment & (alignment - 1)) == 0 and (address - offset) % alignment == 0,
                 f"Android {arch} segment {index} is not aligned for 16 KiB pages")
     require(found, f"Android {arch} library has no loadable segments")
 
@@ -259,11 +268,11 @@ def verify(path, complete=False):
                 data.update({prefix + "Web/" + k.removeprefix(web_root): v for k, v in data.items()
                              if k.startswith(web_root)})
         if path.suffix == ".apk":
-            for abi, architecture in [("arm64-v8a", "arm64"), ("x86_64", "x64")]:
-                binary = data[f"lib/{abi}/libRelay.Android.so"]
-                check_android_library(binary, architecture)
-                native_opus.check_image(binary)
-            require(not any(n.endswith(".dll") for n in data), "Unexpected managed Android DLL")
+            target = path.stem.removeprefix(NAME + "-")
+            require(target in ANDROID_TARGETS, f"Unexpected Android package {path.name}")
+            binary = data[android_library(target, data)]
+            check_android_library(binary, ANDROID_TARGETS[target])
+            native_opus.check_image(binary)
             check_notice(data, "assets/licenses/AudioRelaySharp.txt", "LICENSE")
             check_notice(data, "assets/licenses/AudioRelaySharp-legacy-MIT.txt", "licenses/AudioRelaySharp-legacy-MIT.txt")
             return None
@@ -328,7 +337,8 @@ def main():
     args = parser.parse_args()
     directory = args.directory
     if args.complete:
-        suffixes = {"web.zip", "source.zip", "android.apk", "osx-universal.zip", "osx-universal.dmg"}
+        suffixes = {"web.zip", "source.zip", "osx-universal.zip", "osx-universal.dmg"}
+        suffixes.update(f"{target}.apk" for target in ANDROID_TARGETS)
         for rid in DESKTOP_RIDS:
             endings = (".tar.gz", ".deb", ".AppImage") if rid.startswith("linux-") else (".zip", "-setup.exe")
             suffixes.update(rid + edition + ext for edition in EDITIONS for ext in endings)

@@ -13,7 +13,17 @@
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <PublishAot>true</PublishAot>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
-    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <!-- The Android workload uses RuntimeIdentifiers even for a single -r publish. -->
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</RuntimeIdentifiers>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'android-arm'">
+    <!-- ARM translation on Android 11 cannot call some system ICU functions.
+         The UI has its own translations, just as on the Linux desktop. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <!-- The Android workload invokes ld directly and defaults to 4 KiB on ARMv7. -->
+    <_AndroidNativeAotExtraLinkerArgs>$(_AndroidNativeAotExtraLinkerArgs) -z max-page-size=16384</_AndroidNativeAotExtraLinkerArgs>
   </PropertyGroup>
   <!-- The NativeAOT inner builds link a different archive for each APK ABI. -->
   <ItemGroup Condition="'$(ArsOpusRoot)' != '' and '$(RuntimeIdentifier)' != ''">

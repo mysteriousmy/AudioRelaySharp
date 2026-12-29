@@ -210,10 +210,20 @@ python3 scripts/check-release.py
 
 ```sh
 dotnet workload install android --version 11.0.100.1
-python3 scripts/release.py android
+python3 scripts/release.py android android-arm32 android-x86_64
 ```
 
-项目默认生成同时包含 arm64-v8a 和 x86_64 的 APK。Android NativeAOT 处于[实验性支持阶段](https://learn.microsoft.com/dotnet/android/messages/xa1040)。未指定密钥时，本地构建使用 Android Debug 测试证书。从 v0.2.5 起，正式标签通过隔离的 GitHub Actions 环境[签署 APK](https://developer.android.com/tools/apksigner)并校验签名证书。密钥与密码不可提交到仓库。不同证书签名的 APK 不能直接相互覆盖安装。
+这条命令生成三份独立 APK。只构建某个架构时，保留对应的打包目标即可。每个 APK 都使用 NativeAOT，静态链接同一版本的 Opus。
+
+| 打包目标 | .NET RID | Android ABI | 文件名后缀 |
+| --- | --- | --- | --- |
+| `android`（默认） | `android-arm64` | `arm64-v8a` | `-android.apk` |
+| `android-arm32` | `android-arm` | `armeabi-v7a`（ARMv7 + NEON） | `-android-arm32.apk` |
+| `android-x86_64` | `android-x64` | `x86_64` | `-android-x86_64.apk` |
+
+连接设备后可用 `adb shell getprop ro.product.cpu.abilist` 查看系统支持的 ABI，优先选列表中最靠前的匹配项。三份 APK 共用应用 ID 和签名，同一设备只安装一份。复用多份预构建产物时，在 `--apk-dir` 下按 .NET RID 分目录，每个目录只放一份对应的 `*-Signed.apk`。
+
+Android NativeAOT 处于[实验性支持阶段](https://learn.microsoft.com/dotnet/android/messages/xa1040)。未指定密钥时，本地构建使用 Android Debug 测试证书。从 v0.2.5 起，正式标签通过隔离的 GitHub Actions 环境[签署 APK](https://developer.android.com/tools/apksigner)并校验签名证书。密钥与密码不可提交到仓库。不同证书签名的 APK 不能直接相互覆盖安装。
 
 ### 复用已有原生产物
 

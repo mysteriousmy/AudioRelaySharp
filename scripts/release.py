@@ -27,13 +27,14 @@ NAME = f"AudioRelaySharp-{VERSION}"
 COMPATIBLE = "-compatible"
 EDITIONS = ("", COMPATIBLE)
 DESKTOP_RIDS = ("linux-x64", "linux-arm64", "win-x64", "win-arm64")
+ANDROID_TARGETS = {"android": "arm64", "android-arm32": "arm", "android-x86_64": "x64"}
 ARCH_PACKAGES = {f"audiorelaysharp{edition}-bin-{VERSION}-1-{arch}.pkg.tar.zst": (arch, edition)
                  for arch in ("x86_64", "aarch64") for edition in EDITIONS}
 CABLE = "VBCABLE_Driver_Pack46.zip"
 CABLE_URL = "https://download.vb-audio.com/Download_CABLE/" + CABLE
 CABLE_HASH = "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90"
 TARGETS = tuple(rid + edition for rid in DESKTOP_RIDS for edition in EDITIONS) + (
-    "osx-universal", "web", "android", "source")
+    "osx-universal", "web", *ANDROID_TARGETS, "source")
 SUFFIXES = (".zip", ".apk", ".tar.gz", ".deb", ".AppImage", ".exe", ".dmg")
 SOURCE_FILES = ("LICENSE", ".gitignore", ".gitattributes", "README.md", "README.zh-CN.md", "THIRD_PARTY.md",
                 "AudioRelaySharp.slnx", "Directory.Build.props", "global.json", "scripts/compatible/global.json",
@@ -145,20 +146,35 @@ def vb_cable(original: Path | None, folder: Path):
     shutil.copy2(ROOT / "docs" / "VB-CABLE.md", folder)
 
 
+def android_library(target, names):
+    abi = native_opus.ANDROID_ABIS[ANDROID_TARGETS[target]]
+    expected = f"lib/{abi}/libRelay.Android.so"
+    native = [name for name in names if name.startswith("lib/") and not name.endswith("/")]
+    if native != [expected]:
+        raise SystemExit(f"Wrong libraries for {target}: expected {expected}, found {native}")
+    if any(name.endswith(".dll") for name in names):
+        raise SystemExit("Unexpected managed DLL in Android package")
+    return expected
+
+
 def package(target, options, temp, web):
     package_name = NAME + "-" + target
     staging = temp / package_name
     opus = temp / "opus"
-    if target == "android":
-        if not options.apk_dir:
-            native_opus.build(opus, "android-arm64", "android-x64")
-        apkdir = options.apk_dir or publish("Android", temp / "apk", opus=opus)
-        signed, = apkdir.glob("*-Signed.apk")
+    if target in ANDROID_TARGETS:
+        rid = "android-" + ANDROID_TARGETS[target]
+        if options.apk_dir:
+            apkdir = options.apk_dir / rid
+            if not apkdir.is_dir():
+                apkdir = options.apk_dir
+        else:
+            apkdir = publish("Android", temp / target, rid, opus=opus)
+        inputs = list(apkdir.glob("*-Signed.apk"))
+        if len(inputs) != 1:
+            raise SystemExit(f"Expected one *-Signed.apk for {rid} in {apkdir}, found {len(inputs)}")
+        signed = inputs[0]
         with zipfile.ZipFile(signed) as apk:
-            for abi in ("arm64-v8a", "x86_64"):
-                native_opus.check_image(apk.read(f"lib/{abi}/libRelay.Android.so"))
-            if any(name.endswith(".dll") for name in apk.namelist()):
-                raise SystemExit("Unexpected managed DLL in Android package")
+            native_opus.check_image(apk.read(android_library(target, apk.namelist())))
         return [Path(shutil.copy2(signed, temp / (package_name + ".apk")))]
     if target == "source":
         result = temp / (package_name + ".zip")
@@ -251,7 +267,7 @@ def main():
     client = parser.add_mutually_exclusive_group()
     client.add_argument("--web-dir", type=Path, help="Prebuilt Browser wwwroot")
     client.add_argument("--web-zip", type=Path, help="Reuse a matching browser release ZIP across jobs")
-    parser.add_argument("--apk-dir", type=Path, help="Directory with one dual-ABI *-Signed.apk")
+    parser.add_argument("--apk-dir", type=Path, help="One *-Signed.apk or one per android-<RID> subdirectory")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--vbcable", type=Path, help="Original VB-CABLE ZIP (otherwise fetched for Windows)")
     group.add_argument("--no-vbcable", action="store_true", help="Omit the bundled VB-CABLE ZIP and setup task (in-app download remains optional)")
@@ -273,9 +289,13 @@ def main():
                         raise SystemExit(f"Unsafe web asset path {item}")
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(archive.read(item))
-        if not web and set(opts.targets) - {"android", "source"}:
+        if not web and set(opts.targets) - {*ANDROID_TARGETS, "source"}:
             web = publish("Browser", temp / "browser") / "wwwroot"
-        packages = [p for t in dict.fromkeys(opts.targets) for p in package(t, opts, temp, web)]
+        targets = dict.fromkeys(opts.targets)
+        android = ["android-" + ANDROID_TARGETS[t] for t in targets if t in ANDROID_TARGETS]
+        if android and not opts.apk_dir:
+            native_opus.build(temp / "opus", *android)
+        packages = [p for t in targets for p in package(t, opts, temp, web)]
         for path in packages:
             path.replace(out / path.name)
             print(out / path.name)

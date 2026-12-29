@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only after the tag, platform tests and signed APK have all passed.
+# Run only after the tag, platform tests and signed APKs have all passed.
 set -euo pipefail
 : "${GITHUB_SHA:?}" "${GITHUB_REF_NAME:?}" "${GH_REPO:?}" "${GITHUB_REPOSITORY:?}" "${GH_TOKEN:?}"
 tag="$GITHUB_REF_NAME"
@@ -8,7 +8,7 @@ dir="$(realpath "$1")"
 repo="repos/$GH_REPO"
 [[ "$(gh api "$repo/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
 (cd "$dir" && sha256sum --strict --check SHA256SUMS)
-[[ "$(wc -l < "$dir/SHA256SUMS")" == 29 ]]
+[[ "$(wc -l < "$dir/SHA256SUMS")" == 31 ]]
 # A retry may resume our own draft. Never replace an existing public release.
 marker="<!-- verified-build:$GITHUB_SHA -->"
 draft=$(gh api --paginate "$repo/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')

@@ -72,7 +72,9 @@
 | Arch Linux 及衍生版 | 从 Releases 下载文件名以 `x86_64.pkg.tar.zst` 或 `aarch64.pkg.tar.zst` 结尾的包，按[安装指南](docs/aur.md#arch-linux-安装)用 pacman 安装。 |
 | 其他 Linux | 选择 `linux-x64.AppImage` 或 `linux-arm64.AppImage`，添加执行权限后直接运行。也可以下载同架构的 `.tar.gz`。 |
 | macOS 15+ | 打开 `osx-universal.dmg`，把应用拖到「应用程序」。也可以解压 `osx-universal.zip`，保留完整的 `AudioRelaySharp.app`。同一份应用支持 Apple Silicon 和 Intel。 |
-| Android 8+ | 安装 `android.apk`，支持 arm64-v8a 和 x86_64。按需允许局域网和通知权限，发送麦克风时再授予录音权限。 |
+| Android 8+ · ARM64 | 大多数手机和平板选 `android.apk`（`arm64-v8a`）。按需允许局域网和通知权限，发送麦克风时再授予录音权限。 |
+| Android 8+ · ARM32 | 运行 32 位 Android、支持 NEON 的 ARMv7 设备选 `android-arm32.apk`（`armeabi-v7a`）。部分 64 位芯片的手机也装了 32 位系统。 |
+| Android 8+ · x86_64 | Intel、AMD 设备或 x86_64 模拟器选 `android-x86_64.apk`。从旧双架构版升级时，请手动下载一次这个包并覆盖安装。 |
 | 浏览器 | 电脑上点击「浏览器连接」并开启，手机扫码或用现代浏览器访问电脑给出的 HTTPS 地址。桌面包内含网页，无需另行下载 Web 包。 |
 | 源码 | `source.zip` 内含源码、字体、构建脚本及 GitHub Actions 工作流。 |
 
@@ -261,7 +263,7 @@ python3 scripts/release.py osx-universal --installers --web-dir artifacts/browse
 
 # Android，需要 JDK、Android SDK 37 和 NDK 28.2.13676358
 dotnet workload install android --version 11.0.100.1
-python3 scripts/release.py android
+python3 scripts/release.py android android-arm32 android-x86_64
 
 python3 scripts/check-release.py
 ```

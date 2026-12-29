@@ -24,10 +24,37 @@ public sealed class UpdateTests
         Check(PackageKind.Archive, Architecture.Arm64, false, "AudioRelaySharp-1.2.3-linux-arm64.tar.gz");
         Check(PackageKind.Arch, Architecture.Arm64, true, "audiorelaysharp-compatible-bin-1.2.3-1-aarch64.pkg.tar.zst");
         Check(PackageKind.Mac, Architecture.Arm64, false, "AudioRelaySharp-1.2.3-osx-universal.dmg");
-        Check(PackageKind.Android, Architecture.X64, false, "AudioRelaySharp-1.2.3-android.apk");
+        Check(PackageKind.Android, Architecture.Arm, false, "AudioRelaySharp-1.2.3-android-arm32.apk");
+        Check(PackageKind.Android, Architecture.Arm64, false, "AudioRelaySharp-1.2.3-android.apk");
+        Check(PackageKind.Android, Architecture.X64, false, "AudioRelaySharp-1.2.3-android-x86_64.apk");
+        Assert.IsNull(new PackageTarget(PackageKind.Android, Architecture.X86, false).Name(installed));
         Check(PackageKind.Web, Architecture.Wasm, false, "AudioRelaySharp-1.2.3-web.zip");
         Assert.IsNull(new PackageTarget(PackageKind.Deb, Architecture.Arm, false).Name(installed));
         Assert.IsNull(new PackageTarget(PackageKind.Unknown, Architecture.X64, false).Name(installed));
+    }
+
+    [TestMethod]
+    public void AndroidUpdatesOnlyOfferTheMatchingAbi()
+    {
+        var arm = new PackageTarget(PackageKind.Android, Architecture.Arm, false);
+        var arm64 = arm with { Cpu = Architecture.Arm64 };
+        var x64 = arm with { Cpu = Architecture.X64 };
+        var all = """
+            {"tag_name":"v0.6.2","draft":false,"prerelease":false,"assets":[
+              {"name":"AudioRelaySharp-0.6.2-android.apk","state":"uploaded"},
+              {"name":"AudioRelaySharp-0.6.2-android-x86_64.apk","state":"uploaded"},
+              {"name":"AudioRelaySharp-0.6.2-android-arm32.apk","state":"uploaded"}]}
+            """u8.ToArray();
+        Assert.AreEqual("AudioRelaySharp-0.6.2-android-arm32.apk", ReleaseUpdates.Parse(all, arm).Asset);
+        Assert.AreEqual("AudioRelaySharp-0.6.2-android.apk", ReleaseUpdates.Parse(all, arm64).Asset);
+        Assert.AreEqual("AudioRelaySharp-0.6.2-android-x86_64.apk", ReleaseUpdates.Parse(all, x64).Asset);
+
+        var mainOnly = """
+            {"tag_name":"v0.6.2","draft":false,"prerelease":false,"assets":[
+              {"name":"AudioRelaySharp-0.6.2-android.apk","state":"uploaded"}]}
+            """u8.ToArray();
+        Assert.IsNull(ReleaseUpdates.Parse(mainOnly, arm).Asset);
+        Assert.IsNull(ReleaseUpdates.Parse(mainOnly, x64).Asset);
     }
 
     [TestMethod]

@@ -73,7 +73,13 @@ internal readonly record struct PackageTarget(PackageKind Kind, Architecture Cpu
         return Kind switch
         {
             PackageKind.Mac => prefix + "osx-universal.dmg",
-            PackageKind.Android => prefix + "android.apk",
+            PackageKind.Android => Cpu switch
+            {
+                Architecture.Arm64 => prefix + "android.apk",
+                Architecture.Arm => prefix + "android-arm32.apk",
+                Architecture.X64 => prefix + "android-x86_64.apk",
+                _ => null
+            },
             PackageKind.Web => prefix + "web.zip",
             _ when Cpu is not (Architecture.X64 or Architecture.Arm64) => null,
             PackageKind.Setup => $"{prefix}win-{cpu}{edition}-setup.exe",

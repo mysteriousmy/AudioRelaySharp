@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.6.1"
 SHA256 = "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
 ARCHIVE = f"opus-{VERSION}.tar.gz"
-RIDS = tuple(f"{system}-{cpu}" for system in ("win", "osx", "android") for cpu in ("x64", "arm64"))
+ANDROID_ABIS = {"arm64": "arm64-v8a", "x64": "x86_64", "arm": "armeabi-v7a"}
+RIDS = (tuple(f"{system}-{cpu}" for system in ("win", "osx") for cpu in ("x64", "arm64"))
+        + tuple(f"android-{cpu}" for cpu in ANDROID_ABIS))
 
 
 def check_image(data: bytes, start: int = 0, end: int | None = None):
@@ -61,11 +63,12 @@ def zig_path(rid: str) -> Path:
     raise SystemExit("Missing AotAnywhere Zig toolset. Set CMAKE_TOOLCHAIN_FILE to use another toolchain.")
 
 
-def toolchain(target: str, cpu: str) -> list[str]:
+def toolchain(rid: str, cpu: str) -> list[str]:
+    target, arch = rid.split("-")
     if target == "android":
         sdk = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or Path.home() / "Android/Sdk")
         ndk = Path(os.environ.get("ANDROID_NDK_HOME", sdk / "ndk/28.2.13676358"))
-        abi = "arm64-v8a" if cpu == "aarch64" else cpu
+        abi = ANDROID_ABIS[arch]
         return ["-G", "Ninja", f"-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake",
                 f"-DANDROID_ABI={abi}", "-DANDROID_PLATFORM=android-26"]
     if target == "win" and sys.platform == "win32":
@@ -79,7 +82,7 @@ def toolchain(target: str, cpu: str) -> list[str]:
     # Cross builds can supply their own C toolchain, or use Zig as AotAnywhere does.
     if os.environ.get("CMAKE_TOOLCHAIN_FILE"):
         return ["-G", "Ninja"]
-    zig = zig_path(target + ("-arm64" if cpu == "aarch64" else "-x64"))
+    zig = zig_path(rid)
     triple = f"{cpu}-macos.{minimum}" if mac else f"{cpu}-windows-gnu"
     return ["-G", "Ninja", "-DCMAKE_SYSTEM_NAME=" + ("Darwin" if mac else "Windows"),
             f"-DCMAKE_SYSTEM_PROCESSOR={cpu}", f"-DCMAKE_C_COMPILER={zig};cc;-target;{triple}",
@@ -95,11 +98,11 @@ def build(output: Path, *rids: str):
             if rid not in RIDS:
                 raise SystemExit(f"Unsupported bundled Opus target {rid}")
             target, arch = rid.split("-")
-            cpu = "aarch64" if arch == "arm64" else "x86_64"
+            cpu = {"arm64": "aarch64", "arm": "armv7-a", "x64": "x86_64"}[arch]
             build_dir = work / rid
             subprocess.run(["cmake", "-S", ROOT / "src/Native/Opus", "-B", build_dir,
                             "-DCMAKE_BUILD_TYPE=Release", f"-DARS_OPUS_SOURCE={src}", f"-DARS_CPU={cpu}",
-                            *toolchain(target, cpu)], check=True)
+                            *toolchain(rid, cpu)], check=True)
             subprocess.run(["cmake", "--build", build_dir, "--config", "Release",
                             "--parallel", os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL", "4")], check=True)
             binary, = (p for p in (build_dir / "out").iterdir() if p.suffix in (".lib", ".a"))
