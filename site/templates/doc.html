@@ -20,7 +20,7 @@
       {% endfor %}
       <h4>{{ t('Resources','资源') }}</h4>
       <a href="../{{ link('downloads') }}">{{ icon('download',15) }} {{ t('Download and verify','下载与校验') }}</a>
-      <a href="../AudioRelaySharp-handbook.zip" download>{{ icon('book',15) }} {{ t('Offline handbook','离线图文手册') }}</a>
+      <a href="{{ site }}AudioRelaySharp-handbook.zip" download>{{ icon('book',15) }} {{ t('Offline handbook','离线图文手册') }}</a>
     </div>
   </nav>
   <main id="main">
@@ -49,7 +49,7 @@
       {{ html|safe }}
       {% if not number %}
       <h2 id="offline">{{ t('Read the handbook offline','下载离线图文手册') }}</h2>
-      <p><a download href="../AudioRelaySharp-handbook.zip">{{ t('Download the illustrated handbook in English and Chinese','下载中英文图文手册') }} (.zip) ↓</a></p>
+      <p><a download href="{{ site }}AudioRelaySharp-handbook.zip">{{ t('Get the latest illustrated handbook in English and Chinese','下载最新版中英文图文手册') }} (.zip) ↓</a></p>
       <p>{{ t('Extract the ZIP and open','解压后打开') }} <code>docs/{{ link('index') }}</code>{{ t('. Search and screenshots work offline. Installers and external links need an internet connection.', '。搜索、章节导航和截图缩放无需联网，下载程序和访问外部链接需要联网。') }}</p>
       {% endif %}
     </article>

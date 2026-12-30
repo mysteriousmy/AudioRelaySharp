@@ -39,8 +39,12 @@ def check_site(output: Path, site: str, assets: dict):
 
     def local(path, link):
         ensure(link and '\\' not in link, f'{path}: invalid {link!r}')
-        if urlsplit(link).scheme == 'https' and not link.startswith(site):
+        target = urlsplit(link)
+        if target.scheme == 'https' and not link.startswith(site):
             return
+        # The extracted handbook cannot contain the ZIP itself or the online sitemap.
+        if not target.scheme:
+            ensure(not target.path.endswith(('.zip', '.xml')), f'{path}: missing offline target {link}')
         full = urljoin(site + path, link)
         ensure(full.startswith(site), f'{path}: link outside the project {link}')
         url = urlsplit(full[len(site):])
@@ -88,6 +92,10 @@ def check_site(output: Path, site: str, assets: dict):
             ensure(all(file in doc.article.get_text() for file in
                        ('android.apk', 'android-x86_64.apk', 'android-arm32.apk')), 'Check Android guidance')
         if doc.article:
+            counterpart = page(slug, not zh)
+            for heading in doc.select('article h2[id],article h3[id]'):
+                ensure(heading['id'] in ids[counterpart],
+                       f'{path}: translated chapter lacks anchor {heading["id"]}')
             ensure('ARS-FIGURE-' not in doc.article.get_text() and
                    'ARS-ANCHOR-' not in doc.article.get_text(), f'{path}: unresolved markup')
 
