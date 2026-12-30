@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block content %}
+<main id="main" class="downloads">
+  <div class="wrap">
+    <a class="version" href="{{ repo }}/releases/tag/{{ tag }}"><i></i><b>{{ tag }}</b><span>{{ t('Release notes','更新日志') }}</span>{{ icon('chevron',14) }}</a>
+    <h1>{{ t('Download','下载') }} AudioRelaySharp</h1>
+    <p class="sub">{{ t('Install the desktop app first. Your phone can use the Android app or a browser.', '先在电脑上安装桌面版。手机可以安装 Android App，也可以直接用浏览器。') }}</p>
+    <nav class="os-list" aria-label="{{ t('Choose a platform','选择系统') }}" id="desktop">
+    {% for platform in platforms %}
+      <a href="#{{ platform|lower }}">{{ icon(['monitor','monitor','terminal','phone','globe'][loop.index0],18) }}{{ t('Web','网页') if platform == 'Web' else platform }}</a>
+    {% endfor %}
+    </nav>
+    {% for platform in platforms %}
+    <section class="platform" id="{{ platform|lower }}" aria-labelledby="label-{{ platform }}">
+      <div class="os-copy">
+        <h2 id="label-{{ platform }}">{{ t('Web player','网页播放器') if platform=='Web' else platform }}</h2>
+        {% if platform == 'Windows' %}
+        <p>{{ t('Most Intel and AMD computers use x64. Choose the installer to set up VB-CABLE for microphone input. The ZIP is portable.', '常见 Intel、AMD 电脑选 x64。安装程序可一并安装 VB-CABLE 虚拟音频线，方便用手机开麦。ZIP 为免安装版。') }}</p>
+        <p>{{ t('Windows 7 SP1 x64 support is experimental. ARM64 needs Windows 10 or later. The app and installer are unsigned.', 'Windows 7 SP1 x64 为实验支持，ARM64 要求 Windows 10 或更高版本。应用和安装程序未签名。') }}</p>
+        {% elif platform == 'macOS' %}
+        <p>{{ t('macOS 15 or later. Both downloads support Intel and Apple Silicon. Open the DMG and drag the app into Applications.', '需要 macOS 15 及以上。两个包均支持 Intel 和 Apple Silicon。打开 DMG，将应用拖入「应用程序」。') }}</p>
+        <p>{{ t('Preview release with an ad-hoc signature and no Apple notarization. Follow your Mac’s security policy.', '预览版使用临时签名，未通过 Apple 公证。请遵循设备安全策略。') }}</p>
+        {% elif platform == 'Linux' %}
+        <p>{{ t('Choose AppImage to try the app without installation. For Debian or Ubuntu use the DEB. Arch users can install the local package with pacman.', '免安装试用选 AppImage。Debian 和 Ubuntu 用 DEB，Arch 可用 pacman 安装本地包。') }}</p>
+        <p>{{ t('Requires glibc 2.27 or later, PipeWire or PulseAudio. Run uname -m to check your CPU. x86_64 means x64 and aarch64 means ARM64.', '需要 glibc 2.27 或以上，支持 PipeWire 或 PulseAudio。运行 uname -m 查架构，x86_64 选 x64，aarch64 选 ARM64。') }}</p>
+        {% elif platform == 'Android' %}
+        <p>{{ t('Android 8 or later. Pick one APK. Most phones use ARM64. Choose ARM32 for a 32-bit ARMv7 system with NEON, including phones with 64-bit chips running 32-bit Android.', '支持 Android 8 及以上，三个包只装一个。大多数手机选 ARM64，运行 32 位安卓的 ARMv7 设备选 ARM32，需要支持 NEON。') }}</p>
+        <p>{{ t('x86_64 is for Intel or AMD devices and matching emulators. When upgrading from an older combined APK, install the x86_64 package manually once.', 'Intel、AMD 设备和 x86_64 模拟器选 x86_64。从老版合包升级时，手动下载一次对应的 APK 覆盖安装。') }}</p>
+        {% else %}
+        <p>{{ t('The player runs on the computer sharing audio. Open Web player in the desktop app, enable web access, then scan its QR code and verify the certificate and pairing code.', '网页播放器由共享声音的电脑提供。在电脑上打开「浏览器连接」并允许网页访问，手机扫码后核对证书指纹和配对码。') }}</p>
+        <p>{{ t('The phone needs no ZIP. Only download the web files if you are assembling the desktop package yourself.', '手机无需下载 ZIP。只有自行组装桌面版时，才需要单独的网页播放器文件。') }}</p>
+        {% endif %}
+        {% if platform in ['Windows','Linux'] %}
+        <p>{{ t('On older x64 processors without SSE4.2 or POPCNT, try Compatible. It still requires CX16.', '旧款 x64 处理器缺少 SSE4.2 或 POPCNT 时选兼容版，仍需 CX16。') }}</p>
+        {% endif %}
+        <a class="text-link" href="docs/{{ link('web' if platform=='Web' else 'install') }}{{ {'Windows':'#windows','Linux':'#linux','macOS':'#macos','Android':'#android','Web':''}[platform] }}">{{ t('Pair a browser','浏览器配对步骤') if platform=='Web' else t('Installation guide','安装步骤') }} {{ icon('arrow',15) }}</a>
+      </div>
+      <div class="file-list">
+      {% if platform == 'Web' %}
+        <a class="browser-cta" href="docs/{{ link('browser-mic') }}">{{ icon('mic') }}{{ t('Use a phone as a microphone without an app','免装 App，让手机成为电脑麦克风') }}{{ icon('arrow',16) }}</a>
+      {% endif %}
+      {% for group in packages[platform]|groupby('compatible') %}
+        {% if platform in ['Windows','Linux'] %}
+        <h3>{{ (t('Compatible','兼容版') + ' · .NET 10') if group.grouper else (t('Standard','常规版') + ' · .NET 11') }}</h3>
+        {% endif %}
+        {% for item in group.list %}
+        <div class="file" data-cpu="{{ item.cpu }}">
+          <a download href="{{ item.href }}" title="{{ item.name }}">
+            <strong>{{ item.cpu }}</strong><span>{{ item.fmt }}</span><small>{{ item.size }}</small>
+            {{ icon('download',19) }}
+          </a>
+          <details>
+            <summary>SHA-256</summary>
+            <div><span>{{ item.name }}</span><code>{{ item.sha }}</code>
+            <button type="button" data-copy="{{ item.sha }}" class="js-only">{{ icon('copy',15) }}{{ t('Copy SHA-256','复制校验值') }}</button></div>
+          </details>
+        </div>
+        {% endfor %}
+      {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    <div class="verification">
+      <h2>{{ t('Verify your download','校验下载文件') }}</h2>
+      <p>{{ t('Compare the SHA-256 value for the file you downloaded with the published manifest. Stop the audio service before replacing a portable installation.', '下载后，核对对应文件的 SHA-256 校验值。更新便携版前请先退出窗口并停止后台音频服务，再替换整个目录。') }}</p>
+      <div class="actions">
+        <a class="button" href="{{ manifest.href }}">{{ icon('shield',17) }} SHA256SUMS</a>
+        <a class="button" href="{{ source_file.href }}">{{ icon('code',18) }} {{ t('Source ZIP','源码 ZIP') }}</a>
+        <a class="text-link" href="{{ repo }}/releases/tag/{{ tag }}">{{ t('All release files on GitHub','在 GitHub 查看全部文件') }}{{ icon('external',16) }}</a>
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}

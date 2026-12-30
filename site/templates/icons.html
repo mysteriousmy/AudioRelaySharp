@@ -1,0 +1,38 @@
+{% macro icon(name, size=20) -%}
+<svg class="icon" aria-hidden="true" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+{% macro symbols() %}
+<svg class="symbols" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <g id="i-arrow"><path d="M4 12h16m-7-7 7 7-7 7"/></g>
+  <g id="i-external"><path d="M6 18 18 6M6 6h12v12"/></g>
+  <g id="i-chevron"><path d="m9 6 6 6-6 6"/></g>
+  <g id="i-down"><path d="m6 6 6 6 6-6m-12 6 6 6 6-6"/></g>
+  <g id="i-code"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></g>
+  <g id="i-copy"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></g>
+  <g id="i-terminal"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m7 0h4"/></g>
+  <g id="i-close"><path d="m6 6 12 12M6 18 18 6"/></g>
+  <g id="i-language"><path d="M2 5h13M8.5 2v3m3.5 0q-1.8 8-9 12m2-9q2.5 4.7 6 7m1 6 5-12 5 12m-8-4h6"/></g>
+  <g id="i-book"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></g>
+  <g id="i-github" fill="currentColor" stroke="none"><path d="M12 .8A11.4 11.4 0 0 0 8.4 23c.58.1.8-.23.8-.54v-2.13c-3.22.69-3.9-1.36-3.9-1.36-.5-1.33-1.26-1.69-1.26-1.69-1.04-.73.08-.72.08-.72 1.15.08 1.76 1.19 1.76 1.19.99 1.76 2.65 1.27 3.31.97.11-.75.41-1.27.73-1.57-2.56-.29-5.24-1.29-5.24-5.71 0-1.26.44-2.31 1.18-3.12-.12-.28-.51-1.46.11-3.06 0 0 .97-.32 3.16 1.18a11 11 0 0 1 5.77 0c2.2-1.5 3.16-1.18 3.16-1.18.63 1.6.24 2.78.12 3.06.74.81 1.17 1.86 1.17 3.12 0 4.44-2.69 5.4-5.26 5.69.42.36.79 1.08.79 2.16v3.17c0 .31.2.65.8.54A11.4 11.4 0 0 0 12 .8Z"/></g>
+  <g id="i-star" fill="currentColor" stroke-width="1"><path d="m12 2 3 6.3 7 .9-5 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-4.9 7-.9Z"/></g>
+  <g id="i-sun"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6M18.4 18.4 20 20M4 20l1.6-1.6M18.4 5.6 20 4"/></g>
+  <g id="i-moon"><path d="M20.7 14.5A9.1 9.1 0 0 1 9.5 3.3a9 9 0 1 0 11.2 11.2Z"/></g>
+  <g id="i-menu"><path d="M4 6h16M4 12h16M4 18h16"/></g>
+  <g id="i-search"><circle cx="10" cy="10" r="7.2"/><path d="m15.3 15.3 6 6"/></g>
+  <g id="i-download"><path d="M4 15v4q0 2 2 2h12q2 0 2-2v-4M12 3v13m-5-5 5 5 5-5"/></g>
+  <g id="i-monitor"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8m-4-4v4"/></g>
+  <g id="i-phone"><rect x="5.5" y="1.5" width="13" height="21" rx="3"/><path d="M11 19h2"/></g>
+  <g id="i-globe"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.3" ry="10"/><path d="M2 12h20"/></g>
+  <g id="i-sound"><path d="M2 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></g>
+  <g id="i-mic"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/></g>
+  <g id="i-tune"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></g>
+  <g id="i-phones"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 13h3q2 0 2 2v4q0 2-2 2h-1q-2 0-2-2zm18 0h-3q-2 0-2 2v4q0 2 2 2h1q2 0 2-2z"/></g>
+  <g id="i-shield"><path d="M12 2q3.8 3 8.5 3.5v6q0 6-8.5 10.5Q3.5 17.5 3.5 11.5v-6Q8 5 12 2zM8 12l3 3 5-6"/></g>
+  <g id="i-wifi"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".65" fill="currentColor"/></g>
+  <g id="i-routing"><rect x="2" y="9" width="6" height="6" rx="1.1"/><rect x="16" y="3" width="6" height="6" rx="1.1"/><rect x="16" y="15" width="6" height="6" rx="1.1"/><path d="M8 12h4M16 6h-2q-2 0-2 2v8q0 2 2 2h2"/></g>
+  <g id="i-check"><path d="m4 12 5 5L20 6"/></g>
+  <g id="i-plus"><path d="M5 12h14m-7-7v14"/></g>
+</defs>
+</svg>
+{% endmacro %}

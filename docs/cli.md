@@ -8,9 +8,9 @@ The desktop package contains a window and a separate **audiorelaysharp-cli** exe
 
 | Platform / 平台 | Replace `AudioRelaySharp` below with / 下文命令对应的入口 |
 | --- | --- |
-| Linux system package | `audiorelaysharp-cli` or `audiorelaysharp` |
-| Linux portable | `./audiorelaysharp-cli`, `./AudioRelaySharp` or the AppImage path |
-| Windows PowerShell | `.\audiorelaysharp-cli.exe` or `.\ars.cmd` in the installation or extracted directory |
+| Linux system package / Linux 系统包 | `audiorelaysharp-cli` or `audiorelaysharp` / `audiorelaysharp-cli` 或 `audiorelaysharp` |
+| Linux portable / Linux 便携版 | `./audiorelaysharp-cli`, `./AudioRelaySharp` or the AppImage path / `./audiorelaysharp-cli`、`./AudioRelaySharp` 或 AppImage 文件路径 |
+| Windows PowerShell | `.\audiorelaysharp-cli.exe` or `.\ars.cmd` in the installation or extracted directory / 在安装或解压目录运行 `.\audiorelaysharp-cli.exe` 或 `.\ars.cmd` |
 | macOS | `/Applications/AudioRelaySharp.app/Contents/MacOS/audiorelaysharp-cli` |
 
 ## Window and service lifetime · 窗口与服务
@@ -58,7 +58,7 @@ AudioRelaySharp tui
 
 To initiate a connection on a second computer, use `AudioRelaySharp connect 192.168.1.12 headset`. A manual IPv6 example is `AudioRelaySharp connect '[fd00::12]:24832' listen`. Substitute your host's address.
 
-第二台电脑也可用上述 `connect` 命令主动连接。替换为共享端的实际地址。命令返回连接编号后仍要核对配对，使用 `status` 查看是否已连接。
+第二台电脑也可用 `AudioRelaySharp connect 192.168.1.12 headset` 主动连接。IPv6 示例为 `AudioRelaySharp connect '[fd00::12]:24832' listen`。请替换为共享端的实际地址。命令返回连接编号后仍要核对配对，使用 `status` 查看是否已连接。
 
 ## Terminal controls · 终端面板
 
@@ -84,7 +84,7 @@ Use `AudioRelaySharp --help` for the full syntax. Uppercase words below are plac
 
 使用 `AudioRelaySharp --help` 查看全部语法。下表大写单词代表参数，斜线表示多选一，方括号表示可选参数。设备 ID 取自 `devices`，连接编号 `KEY` 取自 `status` 或 JSON 的 `state.links[].key`。带空格的参数请加引号。
 
-| Commands | Purpose / 用途 |
+| Commands / 命令 | Purpose / 用途 |
 | --- | --- |
 | `serve [COMMAND …]` · `gui` · `tui` · `shutdown` | Foreground service with optional initial command, show window, dashboard or stop the owner / 前台服务及可选首条命令、显示窗口、终端面板、停止服务 |
 | `status` · `devices` · `scan` · `saved` · `requests` | Session statistics, audio endpoints, nearby devices, saved targets, pairing prompts / 状态、音频设备、发现、已保存设备、配对请求 |
@@ -111,6 +111,10 @@ Use `AudioRelaySharp --help` for the full syntax. Uppercase words below are plac
 - `MODE` = `listen`, `mic` or `headset`. `TARGET` = `host`, `client` or an active `KEY`. Use `off` as a source or sink to disable one direction.
 - `QUALITY` = `pcm`, `10`, `24`, `32`, `64`, `96`, `128`, `160`, `256` or `450`. `UPLINK` also accepts `same`. Only the connecting end sets codecs. Reconnect after changing a manual route or codec.
 - `MODEL` = `gtcrn`, `df3` or `df2`. Download or import first and enable it separately. `voice original` also turns off AI.
+
+- `MODE` 可选 `listen`、`mic` 或 `headset`。`TARGET` 可以是 `host`、`client` 或已连接设备的 `KEY`。将音源或接收设备设为 `off` 可关闭对应方向。
+- `QUALITY` 可选 `pcm`、`10`、`24`、`32`、`64`、`96`、`128`、`160`、`256` 或 `450`。`UPLINK` 还可设为 `same`。音质由发起连接的一端决定，手动调整路由或编码后请重新连接。
+- `MODEL` 可选 `gtcrn`、`df3` 或 `df2`。先下载或导入模型，再单独启用。`voice original` 会同时关闭 AI 降噪。
 
 ## Example · 示例
 

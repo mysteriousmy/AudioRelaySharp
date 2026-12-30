@@ -4,19 +4,19 @@
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-<h3 align="center">📖 <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/中文使用教程">中文使用教程</a> · <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/Home">User guide</a></h3>
+<h3 align="center"><a href="https://mysteriousmy.github.io/AudioRelaySharp/index-zh-CN.html">官网</a> · 📖 <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/index-zh-CN.html">中文使用教程</a> · <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/index.html">User guide</a></h3>
 
 <p align="center">
-  手机当电脑麦克风 · <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/手机当电脑麦克风-Android">Android App</a> / <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/手机当电脑麦克风-免安装">免安装网页版</a><br>
-  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/用手机听电脑声音">用手机听电脑声音</a> ·
-  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/双向传输与消除耳返">消除双向耳返</a> ·
-  <a href="https://github.com/mysteriousmy/AudioRelaySharp/wiki/常见问题排查">常见问题排查</a>
+  手机当电脑麦克风 · <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/phone-mic-zh-CN.html">Android App</a> / <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/browser-mic-zh-CN.html">免安装网页版</a><br>
+  <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/listen-zh-CN.html">用手机听电脑声音</a> ·
+  <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/headset-zh-CN.html">消除双向耳返</a> ·
+  <a href="https://mysteriousmy.github.io/AudioRelaySharp/docs/troubleshooting-zh-CN.html">常见问题排查</a>
 </p>
 
 <p align="center">
   <a href="docs/guide.zh-CN.md"><strong>防耳返与降噪设置</strong></a> ·
   <a href="docs/cli.md">命令行与终端</a> ·
-  <a href="https://github.com/mysteriousmy/AudioRelaySharp/releases/latest">下载最新版</a> ·
+  <a href="https://mysteriousmy.github.io/AudioRelaySharp/downloads-zh-CN.html">下载最新版</a> ·
   <a href="#安装方式">安装方式</a> · <a href="#使用教程">首次连接</a> ·
   <a href="#自编译">自编译</a> · <a href="#许可协议">许可</a>
 </p>
@@ -159,7 +159,7 @@ Windows 把最小化、最大化或还原、关闭放在应用顶栏右侧。拖
 - **双向对讲** 在两台设备同时保留发送和接收，建议戴耳机。Android 的设置可以启用设备提供的回声消除、降噪和音频焦点。
 - **只用麦克风** 在手机连接对话框中关闭接收。传输中可单独静音、调节发送增益或暂停所有音频。暂停保持连接和音频设备，若要释放录音权限占用请断开，或在 Android 通知栏点「停止全部」。
 
-**手机耳机里听到了自己的声音？** 在电脑上找到这部手机的连接卡片，只静音「发送」，保留「接收」。如果耳返消失，检查电脑发回手机的音源。[按图排查双向传输与耳返](https://github.com/mysteriousmy/AudioRelaySharp/wiki/双向传输与消除耳返)。
+**手机耳机里听到了自己的声音？** 在电脑上找到这部手机的连接卡片，只静音「发送」，保留「接收」。如果耳返消失，检查电脑发回手机的音源。[按图排查双向传输与耳返](https://mysteriousmy.github.io/AudioRelaySharp/docs/headset-zh-CN.html)。
 
 ### 多台设备独立路由
 

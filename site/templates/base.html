@@ -1,0 +1,87 @@
+{% from 'icons.html' import icon, symbols %}
+<!doctype html>
+<html lang="{{ lang }}" data-kind="{{ kind }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="{{ canonical }}">
+  <link rel="alternate" hreflang="en" href="{{ en }}">
+  <link rel="alternate" hreflang="zh-CN" href="{{ cn }}">
+  <link rel="alternate" hreflang="x-default" href="{{ en }}">
+  <meta property="og:site_name" content="AudioRelaySharp">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:type" content="{{ 'article' if kind == 'doc' else 'website' }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:image" content="{{ site }}assets/{{ 'zh' if zh else 'en' }}-paired.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="{{ root }}assets/relay.svg" type="image/svg+xml">
+  <script src="{{ root }}assets/preferences.js"></script>
+  <link rel="stylesheet" href="{{ root }}assets/base.css">
+  <link rel="stylesheet" href="{{ root }}assets/{{ 'manual' if kind == 'doc' else 'product' }}.css">
+  {% block head %}{% endblock %}
+  <script defer src="{{ root }}assets/site.js"></script>
+  <script defer src="{{ root }}assets/{{ 'manual' if kind == 'doc' else 'product' }}.js"></script>
+</head>
+<body id="top">
+{{ symbols() }}
+<a class="skip" href="#main">{{ t('Skip to content', '跳到正文') }}</a>
+<header class="topbar">
+  <div class="wrap mast">
+    <button class="hamburger tool js-only" data-menu type="button" aria-expanded="false" aria-controls="{{ 'chapters' if kind == 'doc' else 'links' }}" aria-label="{{ t('Menu','打开菜单') }}">{{ icon('menu') }}</button>
+    <a class="brand" href="{{ root }}{{ link('index') }}"><img src="{{ root }}assets/relay.svg" alt="" width="32" height="32">AudioRelaySharp</a>
+    {% if kind == 'doc' %}
+    <span class="crumb">{{ t('Handbook', '使用手册') }}</span>
+    {% else %}
+    <nav id="links" aria-label="{{ t('Main','主导航') }}">
+      <a href="{{ link('index') if kind != 'home' else '' }}#features">{{ t('Features','功能') }}</a>
+      <a href="{{ link('downloads') }}" {{ 'aria-current=page' if kind == 'downloads' else '' }}>{{ t('Download','下载') }}</a>
+      <a href="docs/{{ link('index') }}">{{ t('Handbook','使用手册') }}</a>
+      <a href="docs/{{ link('terminal') }}">{{ t('CLI','命令行') }}</a>
+      <a href="docs/{{ link('troubleshooting') }}">{{ t('Help','常见问题') }}</a>
+      <button type="button" class="search-start js-only" aria-haspopup="dialog">{{ icon('search',16) }} {{ t('Search handbook','搜索手册') }}</button>
+    </nav>
+    <button type="button" class="search-start tool js-only" aria-haspopup="dialog" aria-label="{{ t('Search the handbook','搜索手册') }}">{{ icon('search',16) }} <span>{{ t('Search','搜索') }}</span><kbd>Ctrl K</kbd></button>
+    {% endif %}
+    <a class="lang tool" data-lang href="{{ other }}" lang="{{ t('zh-CN','en') }}" hreflang="{{ t('zh-CN','en') }}" aria-label="{{ t('切换到简体中文','Switch to English') }}">{{ icon('language',17) }}<b>{{ t('简中','EN') }}</b></a>
+    <button type="button" class="theme tool js-only" aria-label="{{ t('Toggle theme','切换深浅主题') }}">{{ icon('sun',17) }}{{ icon('moon',17) }}</button>
+    {% if kind == 'doc' %}
+    <a class="repo" href="{{ repo }}">GitHub {{ icon('external',14) }}</a>
+    <a class="download" href="../{{ link('downloads') }}">{{ t('Download','下载') }}</a>
+    {% else %}
+    <a class="repo tool" href="{{ repo }}" aria-label="GitHub · AudioRelaySharp">{{ icon('github') }}{% if stars %}<span>{{ icon('star',14) }}{{ stars }}</span>{% else %} GitHub{% endif %}</a>
+    {% endif %}
+  </div>
+</header>
+{% block content %}{% endblock %}
+{% if kind != 'doc' %}
+<footer class="wrap bottom">
+  <div>
+    <a class="brand" href="{{ link('index') }}"><img src="assets/relay.svg" alt="" width="30" height="30">AudioRelaySharp</a>
+    <small>© 2026 AudioRelaySharp contributors</small>
+  </div>
+  <nav aria-label="{{ t('More links','更多链接') }}">
+    <a href="{{ repo }}">{{ icon('github',17) }} GitHub</a>
+    <a href="{{ repo }}/issues">{{ t('Report an issue','反馈问题') }}</a>
+    <a href="{{ repo }}/releases">{{ t('Releases','版本记录') }}</a>
+    <a href="LICENSE.txt">MITNC 1.0</a>
+    <a href="https://awaui.com/">{{ t('Built with AwAUI','基于 AwAUI') }} {{ icon('external',14) }}</a>
+  </nav>
+</footer>
+<dialog class="search-box" aria-label="{{ t('Search the handbook','搜索使用手册') }}">
+  <div class="search-line">{{ icon('search',21) }}
+    <input id="search" type="search" autocomplete="off" aria-label="{{ t('Search the handbook','搜索手册') }}" placeholder="{{ t('Search guides and commands…','搜索教程、步骤或命令…') }}">
+    <button type="button" data-close aria-label="{{ t('Close','关闭') }}">{{ icon('close') }}</button>
+  </div>
+  <div class="results" aria-live="polite"></div>
+</dialog>
+{% endif %}
+<dialog class="lightbox" aria-label="{{ t('Screenshot preview','查看截图') }}">
+  <button type="button" data-close aria-label="{{ t('Close','关闭') }}">{{ icon('close') }}</button>
+  <img alt="">
+</dialog>
+</body>
+</html>

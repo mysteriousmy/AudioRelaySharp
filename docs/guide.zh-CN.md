@@ -1,6 +1,6 @@
 # 从手机到会议麦克风
 
-[English](guide.md) · **简体中文**　|　[下载与安装](../README.zh-CN.md#安装方式) · [命令行与终端](cli.md) · [更多图文教程](https://github.com/mysteriousmy/AudioRelaySharp/wiki/中文使用教程)
+[English](guide.md) · **简体中文**　|　[下载与安装](../README.zh-CN.md#安装方式) · [命令行与终端](cli.md) · [更多图文教程](https://mysteriousmy.github.io/AudioRelaySharp/docs/index-zh-CN.html)
 
 | 你想做什么 | 从这里开始 |
 | --- | --- |

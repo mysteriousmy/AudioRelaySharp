@@ -39,8 +39,8 @@ SUFFIXES = (".zip", ".apk", ".tar.gz", ".deb", ".AppImage", ".exe", ".dmg")
 SOURCE_FILES = ("LICENSE", ".gitignore", ".gitattributes", "README.md", "README.zh-CN.md", "THIRD_PARTY.md",
                 "AudioRelaySharp.slnx", "Directory.Build.props", "global.json", "scripts/compatible/global.json",
                 "scripts/aur/PKGBUILD.in")
-SOURCE_DIRS = (".github", "assets", "docs", "licenses", "scripts", "src", "tests")
-SOURCE_SUFFIXES = {".cs", ".csproj", ".props", ".ico", ".icns", ".svg", ".png", ".otf", ".md", ".txt",
+SOURCE_DIRS = (".github", "assets", "docs", "licenses", "scripts", "site", "src", "tests")
+SOURCE_SUFFIXES = {".cs", ".csproj", ".props", ".ico", ".icns", ".svg", ".png", ".webp", ".otf", ".md", ".txt",
                    ".sh", ".py", ".xml", ".css", ".html", ".js", ".mjs", ".desktop", ".wasm", ".c",
                    ".iss", ".isl", ".ps1", ".yml", ".yaml", ".cmake"}
 SKIP_DIRS = {"bin", "obj", "TestResults", "__pycache__", ".git", ".vs", ".idea", "node_modules"}

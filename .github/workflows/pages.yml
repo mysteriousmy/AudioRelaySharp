@@ -1,0 +1,93 @@
+name: Website and handbook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - site/**
+      - assets/relay.svg
+      - docs/guide*.md
+      - docs/cli.md
+      - docs/images/**
+      - LICENSE
+  pull_request:
+    paths:
+      - .github/workflows/pages.yml
+      - site/**
+      - assets/relay.svg
+      - docs/guide*.md
+      - docs/cli.md
+      - docs/images/**
+      - LICENSE
+  gollum:
+  # Releases published by GITHUB_TOKEN don't trigger the release event.
+  # workflow_run uses main, which is the only approved Pages environment ref.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'mysteriousmy/AudioRelaySharp' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out site sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Non-PR builds use the trusted default branch, including after a tagged release.
+          ref: ${{ github.event_name == 'pull_request' && github.ref || github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Install the static generator's dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-bs4 python3-jinja2 python3-markdown-it
+      - name: Read the public Wiki and latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki"
+          git -C "$RUNNER_TEMP/wiki" log -1 --format='Wiki %H'
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -er '.tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+$"))' "$RUNNER_TEMP/release.json")
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count > "$RUNNER_TEMP/stars"
+      - name: Build both languages, check links and verify downloads
+        run: |
+          /usr/bin/python3 site/build.py --wiki "$RUNNER_TEMP/wiki" \
+            --release "$RUNNER_TEMP/release.json" --checksums "$RUNNER_TEMP/SHA256SUMS" \
+            --stars "$(cat "$RUNNER_TEMP/stars")" --output "$RUNNER_TEMP/website"
+      - name: Upload verified site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/website
+
+  deploy:
+    needs: build
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

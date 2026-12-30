@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block head %}
+  <script type="application/ld+json">
+  {{ {'@context':'https://schema.org','@type':'TechArticle','headline':chapter.title[zh], 'url':canonical,
+      'description':description,'inLanguage':lang, 'isPartOf':{'@type':'WebSite','url':site,'name':'AudioRelaySharp'}}|tojson }}
+  </script>
+{% endblock %}
+{% block content %}
+<div class="wrap shell">
+  <nav id="chapters" aria-label="{{ t('Chapters','章节') }}">
+    <div class="find js-only">
+      <input id="search" type="search" aria-label="{{ t('Search handbook','搜索手册') }}" placeholder="{{ t('Search handbook','搜索手册') }}" autocomplete="off">
+      <kbd>/</kbd>
+    </div>
+    <div class="results" aria-live="polite"></div>
+    <div class="directory">
+      {% for c in chapters %}
+        {% if c.slug in groups %}<h4>{{ groups[c.slug][zh] }}</h4>{% endif %}
+        <a href="{{ link(c.slug) }}"{% if number==loop.index0 %} aria-current="page"{% endif %}><span>{{ '%02d'|format(loop.index0) }}</span>{{ c.menu[zh] }}</a>
+      {% endfor %}
+      <h4>{{ t('Resources','资源') }}</h4>
+      <a href="../{{ link('downloads') }}">{{ icon('download',15) }} {{ t('Download and verify','下载与校验') }}</a>
+      <a href="../AudioRelaySharp-handbook.zip" download>{{ icon('book',15) }} {{ t('Offline handbook','离线图文手册') }}</a>
+    </div>
+  </nav>
+  <main id="main">
+    <div class="eyebrow"><i></i><a href="{{ link('index') }}">AudioRelaySharp</a><span>/</span>{{ tag }}<span>/</span>{{ '%02d'|format(number) }}</div>
+    <article>
+      <h1>{{ chapter.title[zh] }}</h1>
+      {% if not number %}
+      <div class="paths">
+        {% for slug, name, subtitle in [
+          ('phone-mic',t('Phone mic','手机当麦克风'),t('Android app','安装 Android App')),
+          ('browser-mic',t('Browser mic','免安装开麦'),t('No phone app','手机只用浏览器')),
+          ('listen',t('Phone speaker','手机当音箱'),t('Hear your computer','收听电脑声音'))] %}
+          <a href="{{ link(slug) }}"><strong>{{ name }}</strong>{{ icon('external',17) }}<small>{{ subtitle }}</small></a>
+        {% endfor %}
+      </div>
+      <p><a href="{{ link('quick-start') }}">{{ t('Connect for the first time','第一次连接手机和电脑') }} →</a></p>
+      <p>{{ t('Connect both devices to the same local network. On the computer, open Studio and select Quick setup. On the phone, open the Android app or use the QR code under Web player.', '先让两台设备接入同一局域网。电脑在「传输台」打开「快捷场景」，手机用 Android App 连接，或在电脑上点「浏览器连接」后扫码。') }}</p>
+      <figure class="overview">
+        <a class="zoom" href="../assets/{{ 'zh' if zh else 'en' }}-paired.png" data-zoom>
+          <img width="1150" height="815" src="../assets/{{ 'zh' if zh else 'en' }}-paired.png" alt="{{ t('A paired desktop with separate send and receive controls','配对后的桌面传输台，可分别调整发送和接收设备') }}">
+        </a>
+        <figcaption>{{ t('Desktop Studio during a two-way connection. Select any screenshot to enlarge it.', '双向传输中的电脑端。点击任意截图可以放大。') }}</figcaption>
+      </figure>
+      <h2 id="tasks">{{ t('Find a task','按用途查找') }}</h2>
+      {% endif %}
+      {{ html|safe }}
+      {% if not number %}
+      <h2 id="offline">{{ t('Read the handbook offline','下载离线图文手册') }}</h2>
+      <p><a download href="../AudioRelaySharp-handbook.zip">{{ t('Download the illustrated handbook in English and Chinese','下载中英文图文手册') }} (.zip) ↓</a></p>
+      <p>{{ t('Extract the ZIP and open','解压后打开') }} <code>docs/{{ link('index') }}</code>{{ t('. Search and screenshots work offline. Installers and external links need an internet connection.', '。搜索、章节导航和截图缩放无需联网，下载程序和访问外部链接需要联网。') }}</p>
+      {% endif %}
+    </article>
+    <div class="pager">
+    {% for i in (number-1, number+1) %}
+      <div>
+      {% if 0 <= i < chapters|length %}
+        <small>{{ t('← Previous','← 上一篇') if loop.first else t('Next →','下一篇 →') }}</small>
+        <a href="{{ link(chapters[i].slug) }}"><span>{{ '%02d'|format(i) }}</span>{{ chapters[i].menu[zh] }}</a>
+      {% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <footer><a href="{{ source }}">{{ t('View source','查看原文') }} ↗</a><a href="#top">{{ t('Back to top','回到顶部') }} ↑</a></footer>
+  </main>
+  <aside>
+    <h4>{{ t('On this page','本页目录') }}</h4>
+    {% if not number %}<a href="#tasks">{{ t('Find a task','按用途查找') }}</a>{% endif %}
+    {% for id, name in toc %}<a href="#{{ id }}">{{ name }}</a>{% endfor %}
+    {% if not number %}<a href="#offline">{{ t('Read offline','下载离线图文手册') }}</a>{% endif %}
+    <a class="source" href="{{ source }}">{{ 'Wiki' if chapter.wiki else 'Markdown' }} ↗</a>
+  </aside>
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Use your phone as a headset or microphone
 
-**English** · [简体中文](guide.zh-CN.md)　|　[Download and install](../README.md#installation) · [CLI and TUI](cli.md) · [Illustrated tutorials](https://github.com/mysteriousmy/AudioRelaySharp/wiki/Home)
+**English** · [简体中文](guide.zh-CN.md)　|　[Download and install](../README.md#installation) · [CLI and TUI](cli.md) · [Illustrated tutorials](https://mysteriousmy.github.io/AudioRelaySharp/docs/)
 
 | What do you want to do? | Start here |
 | --- | --- |
