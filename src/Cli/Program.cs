@@ -168,7 +168,13 @@ var service = new AudioService(engine, web.Set)
 };
 try
 {
-    if (OperatingSystem.IsWindows()) WasapiBackend.timeBeginPeriod(1);
+    if (OperatingSystem.IsWindows())
+    {
+        WasapiBackend.DisablePowerThrottling();
+        WasapiBackend.timeBeginPeriod(1);
+        try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException) { }
+    }
     try
     {
 #if WIN32_DESKTOP

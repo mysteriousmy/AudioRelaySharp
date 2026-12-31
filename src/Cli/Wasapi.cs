@@ -6,6 +6,8 @@ namespace Relay;
 internal sealed class WasapiError(int code, string stage) : IOException($"WASAPI {stage} 0x{code:X8}", code)
 {
     internal const int InUse = unchecked((int)0x8889000A);
+    internal const int Invalidated = unchecked((int)0x88890004);
+    internal const int NotFound = unchecked((int)0x80070490);
     internal bool Opening => stage is "Activate" or "GetMixFormat" or "Initialize";
 
     internal string Describe(string device, bool english)
@@ -51,6 +53,20 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
     [LibraryImport("avrt.dll")] private static partial int AvRevertMmThreadCharacteristics(nint handle);
     [LibraryImport("winmm.dll")] internal static partial uint timeBeginPeriod(uint ms);
     [LibraryImport("winmm.dll")] internal static partial uint timeEndPeriod(uint ms);
+    [LibraryImport("kernel32.dll")] private static partial nint GetCurrentProcess();
+    [LibraryImport("kernel32.dll")] private static partial int SetProcessInformation(nint process, int infoClass, ProcessPowerThrottlingState* info, uint size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessPowerThrottlingState { public uint Version, ControlMask, StateMask; }
+
+    // Opt out of Windows 11 EcoQoS and timer-resolution throttling when the
+    // desktop window is hidden in the system tray.
+    internal static void DisablePowerThrottling()
+    {
+        const uint ExecutionSpeed = 0x1, IgnoreTimerResolution = 0x4;
+        var state = new ProcessPowerThrottlingState { Version = 1, ControlMask = ExecutionSpeed | IgnoreTimerResolution, StateMask = 0 };
+        SetProcessInformation(GetCurrentProcess(), 4, &state, (uint)sizeof(ProcessPowerThrottlingState));
+    }
 
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     struct Variant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public nint Ptr; }
@@ -78,17 +94,27 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
         return result;
     }
 
-    static string? DefaultRender(nint devices)
+    static string? EndpointId(nint endpoint)
     {
-        nint endpoint = 0, id = 0;
+        nint id = 0;
         try
         {
-            if (((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(devices, 4))(
-                    devices, 0, 1, &endpoint) < 0) return null;
             return ((delegate* unmanaged[Stdcall]<nint, nint*, int>)Slot(endpoint, 5))(endpoint, &id) < 0
                 ? null : Marshal.PtrToStringUni(id);
         }
-        finally { Marshal.FreeCoTaskMem(id); Release(endpoint); }
+        finally { Marshal.FreeCoTaskMem(id); }
+    }
+
+    static string? DefaultEndpointId(nint devices, int flow)
+    {
+        nint endpoint = 0;
+        try
+        {
+            if (((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(devices, 4))(
+                    devices, flow, 1, &endpoint) < 0) return null;
+            return EndpointId(endpoint);
+        }
+        finally { Release(endpoint); }
     }
 
     public bool IsMicrophoneSink(string id)
@@ -106,7 +132,7 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
         try
         {
             devices = Enumerator();
-            string? playback = DefaultRender(devices);
+            string? playback = DefaultEndpointId(devices, 0);
             for (int flow = 0; flow < 2; flow++)
             {
                 nint items = 0;
@@ -152,6 +178,7 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
 
     sealed class StreamWorker : IDisposable
     {
+        const int DefaultPollMs = 250;
         readonly Thread thread;
         readonly EventWaitHandle ready = new(false, EventResetMode.AutoReset);
         volatile bool quit;
@@ -159,12 +186,25 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
         {
             thread = new Thread(() =>
             {
-                try { WasapiError.RetryOpen(() => Run(capture, id, ring), ready.WaitOne); }
-                catch (Exception e) { if (!quit) fail(e); }
+                bool followsDefault = !id.Contains(':');
+                while (!quit)
+                {
+                    try
+                    {
+                        bool reopen = false;
+                        WasapiError.RetryOpen(() => reopen = Run(capture, id, ring, followsDefault), ready.WaitOne);
+                        if (!reopen) return;
+                    }
+                    catch (WasapiError e) when (followsDefault && e.HResult is WasapiError.Invalidated or WasapiError.NotFound)
+                    {
+                        if (quit || ready.WaitOne(150)) return;
+                    }
+                    catch (Exception e) { if (!quit) fail(e); return; }
+                }
             }) { Name = "ARS WASAPI", IsBackground = true };
             thread.Start();
         }
-        void Run(bool capture, string id, AudioRing ring)
+        bool Run(bool capture, string id, AudioRing ring, bool followsDefault)
         {
             Check(CoInitializeEx(0, 0));
             nint enumerator = 0, endpoint = 0, client = 0, stream = 0, mmcss = 0;
@@ -173,13 +213,19 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
             {
                 enumerator = Enumerator();
                 bool loopback = capture && (id == "monitor" || id.StartsWith("loop:"));
-                if (id.Contains(':'))
+                int flow = capture && !loopback ? 1 : 0;
+                string? activeId = null;
+                if (!followsDefault)
                 {
                     fixed (char* ptr = id[(id.IndexOf(':') + 1)..])
                         Check(((delegate* unmanaged[Stdcall]<nint, char*, nint*, int>)Slot(enumerator, 5))(enumerator, ptr, &endpoint), "GetDevice");
                 }
-                else Check(((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(enumerator, 4))(
-                    enumerator, capture && !loopback ? 1 : 0, 1, &endpoint), "GetDefaultAudioEndpoint");
+                else
+                {
+                    Check(((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Slot(enumerator, 4))(
+                        enumerator, flow, 1, &endpoint), "GetDefaultAudioEndpoint");
+                    activeId = EndpointId(endpoint);
+                }
                 Guid iid = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
                 Check(((delegate* unmanaged[Stdcall]<nint, Guid*, uint, nint, nint*, int>)Slot(endpoint, 3))(endpoint, &iid, 23, 0, &client), "Activate");
                 var fmt = new Format { Tag = 1, Channels = 2, Rate = 48000, Bits = 16, Block = 4, BytesPerSecond = 192000 };
@@ -220,10 +266,18 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
                 if (!capture) Render(stream, ring, size);
                 Check(((delegate* unmanaged[Stdcall]<nint, int>)Slot(client, 10))(client), "Start");
                 started = true;
+                long nextCheck = Environment.TickCount64 + DefaultPollMs;
                 while (!quit)
                 {
                     ready.WaitOne(converter == null ? 100 : Audio.PeriodMs);
                     if (quit) break;
+                    if (followsDefault && activeId != null && Environment.TickCount64 >= nextCheck)
+                    {
+                        nextCheck = Environment.TickCount64 + DefaultPollMs;
+                        string? current = DefaultEndpointId(enumerator, flow);
+                        if (current != null && !string.Equals(current, activeId, StringComparison.Ordinal))
+                            return true;
+                    }
                     if (capture) Capture(stream, ring, converter, fmt.Channels);
                     else
                     {
@@ -232,6 +286,7 @@ public sealed unsafe partial class WasapiBackend(Func<bool>? english = null) : I
                         if (padding < size) Render(stream, ring, size - padding);
                     }
                 }
+                return false;
             }
             finally
             {

@@ -31,6 +31,7 @@ public sealed class StudioHost(IStudioSession engine)
     public Action<Div>? BindCaption { get; set; }
     public bool MinimizeToBackground { get; set; }
     public Action<bool>? ApplyDarkMode { get; init; }
+    public Action<bool>? UpdateTrayLanguage { get; set; }
     public Action? StopService { get; init; }
     public Func<string>? WebUrl { get; init; }
     public IDesktopService? Service { get; init; }
@@ -164,6 +165,7 @@ public sealed partial class Studio(StudioHost host) : Component
                 var now = Environment.TickCount64;
                 if (volumeDraft != null && now - volumeChanged > 350) FlushVolume();
                 if (host.Service?.Tick(motion.Visible) == true) ServiceChanged();
+                host.UpdateTrayLanguage?.Invoke(C.English);
                 if (!motion.Visible) { ReleaseTalk(); EndLocal(); return; }
                 bool finishedScan = scanUntil != 0 && now >= scanUntil;
                 if (finishedScan) scanUntil = 0;
@@ -356,7 +358,7 @@ public sealed partial class Studio(StudioHost host) : Component
         catch (Exception e) { if (Root != null) Toast(e.Message); }
         if (Root != null) Invalidate();
     }
-    void Update(Func<Config,Config> update) => Do(() => Prefs.Update(update));
+    void Update(Func<Config,Config> update) => Do(() => { Prefs.Update(update); host.UpdateTrayLanguage?.Invoke(C.English); });
 
     static Div D(string cls, params Node?[] nodes) => new() { Class = cls, Children = new NodeList(nodes.AsSpan()) };
     string L(string value) => C.English ? Words.En(value) : value;
