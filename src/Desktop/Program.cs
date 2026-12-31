@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using AwAUI;
 using AwAUI.Desktop;
 using AwAUI.Graphics;
@@ -18,6 +19,9 @@ if (args is ["--version"])
     LocalControl.PrintVersion();
     return 0;
 }
+#if WIN32_DESKTOP
+DisablePowerThrottling();
+#endif
 if (args.Length != 0 && args is not ["gui"] &&
     (!args[0].StartsWith('-') || args[0] is "-h" or "--json" or "--help" or "--version" or "--devices" or
         "--window-service" or "--install-vb-cable" || args[0].StartsWith("--check-", StringComparison.Ordinal)))
@@ -126,19 +130,27 @@ void Mount(Window win)
         tray.Icon = Bitmap.FromRgbaUnpremultiplied(icon, new PixelSize(32,32));
         void Show() { if (!win.IsVisible) win.Show(); win.Activate(); }
         tray.Clicked += Show;
-        var menu = new NativeMenu();
-        string L(string s) => engine.Read.English ? Words.En(s) : s;
-        menu.Items.Add(new NativeMenuItem(L("打开传输台"),Show));
-        menu.Items.Add(new NativeMenuItem(L("切换麦克风静音"), () =>
+        bool? trayEnglish = null;
+        void BuildTrayMenu(bool english)
         {
-            if (!engine.Read.PushToTalk || !engine.Voice.Muted) engine.Voice.Mute();
-        }));
-        menu.Items.Add(new NativeMenuItem(L("全部静音"),()=> engine.SetPaused(true)));
-        menu.Items.Add(new NativeMenuItem(L("恢复声音"),()=> engine.SetPaused(false)));
-        menu.Items.Add(new NativeMenuItem(L("断开全部连接"),()=> { foreach (var l in engine.Links) engine.Disconnect(l); }));
-        menu.Items.Add(NativeMenuItem.Separator());
-        menu.Items.Add(new NativeMenuItem(L("退出"),lifetime.Quit));
-        tray.Menu = menu;
+            if (tray == null || trayEnglish == english) return;
+            trayEnglish = english;
+            var menu = new NativeMenu();
+            string L(string s) => english ? Words.En(s) : s;
+            menu.Items.Add(new NativeMenuItem(L("打开传输台"), Show));
+            menu.Items.Add(new NativeMenuItem(L("切换麦克风静音"), () =>
+            {
+                if (!engine.Read.PushToTalk || !engine.Voice.Muted) engine.Voice.Mute();
+            }));
+            menu.Items.Add(new NativeMenuItem(L("全部静音"), () => engine.SetPaused(true)));
+            menu.Items.Add(new NativeMenuItem(L("恢复声音"), () => engine.SetPaused(false)));
+            menu.Items.Add(new NativeMenuItem(L("断开全部连接"), () => { foreach (var l in engine.Links) engine.Disconnect(l); }));
+            menu.Items.Add(NativeMenuItem.Separator());
+            menu.Items.Add(new NativeMenuItem(L("退出"), lifetime.Quit));
+            tray.Menu = menu;
+        }
+        host.UpdateTrayLanguage = BuildTrayMenu;
+        BuildTrayMenu(engine.Read.English);
         tray.IsVisible = true;
         host.TrayAvailable = true;
         win.ClosingRequested += e =>
@@ -156,3 +168,17 @@ static FileStream? TryClaim(string home)
     try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
     catch (IOException) when (File.Exists(path)) { return null; }
 }
+
+#if WIN32_DESKTOP
+static unsafe void DisablePowerThrottling()
+{
+    [DllImport("kernel32.dll")] static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll")] static extern int SetProcessInformation(nint process, int infoClass, uint* info, uint size);
+    const uint ExecutionSpeed = 0x1, IgnoreTimerResolution = 0x4;
+    uint* state = stackalloc uint[3];
+    state[0] = 1;
+    state[1] = ExecutionSpeed | IgnoreTimerResolution;
+    state[2] = 0;
+    SetProcessInformation(GetCurrentProcess(), 4, state, 12);
+}
+#endif
